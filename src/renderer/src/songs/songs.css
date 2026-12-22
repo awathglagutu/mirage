@@ -1,0 +1,544 @@
+.strip {
+  position: relative;
+  height: 100%;
+  overflow: clip;
+}
+
+.empty-space {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+/* Cards */
+
+.card {
+  position: absolute;
+  top: calc(50% - 32px);
+  border-radius: 18px;
+  text-shadow: 0 1px 3px rgb(8 14 20 / 0.6);
+  transition:
+    transform 0.42s var(--ease) var(--wait),
+    opacity 0.32s ease-out var(--wait),
+    visibility 0.42s var(--wait);
+}
+
+/* Moves exactly against its card, so the picture stays put on the screen. */
+.card > .behind {
+  transition: transform 0.42s var(--ease) var(--wait);
+}
+
+.card > .tint,
+.card > .art,
+.card > .text,
+.card > .edge {
+  opacity: var(--ink);
+  transition: opacity 0.32s ease-out var(--wait);
+}
+
+/* A faded card comes back when you point at it. */
+.card:hover,
+.card:focus-within {
+  --ink: 1 !important;
+  opacity: 1 !important;
+  transition-delay: 0ms;
+}
+
+.card.unfold {
+  animation: unfold 0.36s var(--ease);
+}
+
+@keyframes unfold {
+  from {
+    translate: 0 var(--from);
+    opacity: 0;
+  }
+}
+
+.art {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  display: flex;
+  border-radius: 17px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.art[data-side='right'] {
+  mask-image: linear-gradient(90deg, transparent, #000 58%);
+}
+
+.art[data-side='left'] {
+  mask-image: linear-gradient(270deg, transparent, #000 58%);
+}
+
+.art span {
+  flex: 1;
+}
+
+.hit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hit:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.text {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--text-left);
+  width: var(--text-width);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.card.selected .text,
+.card:hover .text,
+.card:focus-within .text {
+  left: var(--busy-left);
+  width: var(--busy-width);
+}
+
+.words {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.detail {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+
+.asking .text {
+  pointer-events: auto;
+}
+
+.asking form {
+  width: 100%;
+}
+
+.turn {
+  display: grid;
+  transition: rotate 0.25s;
+}
+
+.turn.open {
+  rotate: 180deg;
+}
+
+.actions {
+  position: absolute;
+  top: 14px;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.card.selected .actions,
+.card:hover .actions,
+.card:focus-within .actions,
+.asking .actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.icon.solid {
+  background: rgb(12 18 26 / 0.62);
+}
+
+.icon.solid:hover {
+  background: rgb(12 18 26 / 0.86);
+}
+
+.icon:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex: none;
+}
+
+.bars i {
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: #fff;
+  transform-origin: bottom;
+  animation: bars 0.9s ease-in-out infinite;
+}
+
+.bars i:nth-child(2) {
+  animation-delay: -0.35s;
+}
+
+.bars i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+.bars.still i {
+  animation: none;
+  transform: scaleY(0.35);
+}
+
+@keyframes bars {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* Search bar */
+
+.find {
+  position: absolute;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  width: 344px;
+  height: 44px;
+  padding: 0 4px 0 14px;
+  border-radius: 22px;
+  opacity: 0;
+  translate: 0 -12px;
+  transition:
+    opacity 0.25s,
+    translate 0.3s var(--ease);
+}
+
+.find[data-open] {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.find > svg,
+.find > input,
+.find > .count,
+.find > .icon {
+  position: relative;
+}
+
+.find input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  margin-left: 8px;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.find input::placeholder {
+  color: rgb(255 255 255 / 0.86);
+}
+
+.count {
+  margin: 0 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.nothing {
+  position: absolute;
+  top: calc(50% - 32px);
+  width: 320px;
+  margin: 0;
+  padding: 20px;
+  border-radius: 18px;
+}
+
+.nothing .words {
+  position: relative;
+  overflow-wrap: anywhere;
+}
+
+/* Settings and menus */
+
+.panel {
+  position: absolute;
+  z-index: 65;
+  width: 344px;
+  max-height: calc(100% - 92px);
+  border-radius: 22px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.panel[data-open] {
+  opacity: 1;
+  animation: panel 0.3s var(--ease);
+}
+
+@keyframes panel {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+
+.panel-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: calc(100vh - 92px);
+  padding: 16px 20px 20px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.4) transparent;
+}
+
+.panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-right: -8px;
+}
+
+.panel h1 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.panel h2,
+.panel legend {
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel .slider {
+  flex: none;
+}
+
+.folders li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.folders .cut {
+  flex: 1;
+  /* Cuts off the start of a long path: the end says more. */
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+
+.wide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.16);
+  cursor: pointer;
+}
+
+.wide:hover:enabled {
+  background: rgb(255 255 255 / 0.26);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 8px;
+}
+
+.pair .wide {
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice legend {
+  margin-bottom: 6px;
+}
+
+.choice button {
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.choice button:first-of-type {
+  border-radius: 12px 0 0 12px;
+}
+
+.choice button:last-of-type {
+  border-radius: 0 12px 12px 0;
+}
+
+.choice button:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.choice button[aria-pressed='true'] {
+  background: #fff;
+  color: #14212b;
+  font-weight: 600;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+  cursor: pointer;
+}
+
+.switch small {
+  display: block;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.switch input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.24);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.2s var(--ease);
+}
+
+.switch input:checked {
+  background: #2f9aac;
+}
+
+.switch input:checked::after {
+  translate: 18px 0;
+}
+
+.choices button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choices button:hover {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid rgb(255 255 255 / 0.8);
+  border-radius: 6px;
+}
+
+.new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 10px;
+  background: rgb(8 14 20 / 0.35);
+}
+
+.field::placeholder {
+  color: rgb(255 255 255 / 0.8);
+}
+
+kbd {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.18);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+}
