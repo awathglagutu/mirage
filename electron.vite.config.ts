@@ -43,7 +43,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           player: resolve('src/renderer/player.html'),
-          songs: resolve('src/renderer/songs.html')
+          songs: resolve('src/renderer/songs.html'),
+          horizon: resolve('src/renderer/horizon.html')
         }
       }
     }

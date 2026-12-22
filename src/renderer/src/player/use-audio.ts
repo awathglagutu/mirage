@@ -6,6 +6,7 @@ const RESTART_AFTER = 3
 const SAVE_EVERY = 5
 
 export interface AudioControls {
+  element: HTMLAudioElement
   time: number
   length: number
   seek(seconds: number): void
@@ -20,7 +21,12 @@ export function useAudio(
   resume: number,
   onProblem: (track: Track) => void
 ): AudioControls {
-  const [audio] = useState(() => new Audio())
+  const [audio] = useState(() => {
+    const element = new Audio()
+    // Without this, the browser hands the visualizer only silence.
+    element.crossOrigin = 'anonymous'
+    return element
+  })
   const [time, setTime] = useState(resume)
   const [length, setLength] = useState(0)
   const failures = useRef(0)
@@ -116,7 +122,7 @@ export function useAudio(
 
   useMediaKeys(audio, track, playback.playing, seek, previous)
 
-  return { time, length: length || track?.duration || 0, seek, previous }
+  return { element: audio, time, length: length || track?.duration || 0, seek, previous }
 }
 
 /** Media keys, and the song in the Windows volume pop-up and on the lock screen. */
@@ -150,12 +156,14 @@ function useMediaKeys(
       navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album, artwork })
     }
     show([])
-    if (!track.cover) return
+    const { jacket } = track
+    const picture = jacket?.kind === 'picture' && jacket.picture !== 'own' ? jacket.picture : null
+    if (jacket?.kind === 'drawn' || (!picture && !track.cover)) return
 
     // Windows can't open mirage:// addresses, so hand it the picture itself.
     let url: string | null = null
     let stale = false
-    fetch(`mirage://cover/${track.id}`)
+    fetch(picture ? `mirage://jacket/${picture}` : `mirage://cover/${track.id}`)
       .then((r) => r.blob())
       .then((blob) => {
         if (stale) return

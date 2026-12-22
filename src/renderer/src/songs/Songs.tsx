@@ -9,11 +9,21 @@ import {
   type ReactElement,
   type WheelEvent
 } from 'react'
-import { PITCH, place } from '@shared/carousel'
+import { CARD_H, PITCH, place } from '@shared/carousel'
 import { songs as countSongs } from '@shared/format'
-import { buildGroups, searchTracks } from '@shared/groups'
+import { buildGroups, searchTracks, type Group } from '@shared/groups'
+import { albumOf } from '@shared/looks'
 import type { Track } from '@shared/types'
-import { useApp } from '../common/app-state'
+import { useApp, useTracks } from '../common/app-state'
+import {
+  isDirty,
+  preview,
+  saveDraft,
+  Studio,
+  STUDIO_TOP,
+  type Draft,
+  type Target
+} from '../studio/Studio'
 import { Heart, Icon } from '../common/icons'
 import { GroupCard, SongCard } from './Card'
 import { Behind, StripContext, useStrip } from './glass'
@@ -26,9 +36,14 @@ const TOP = 92
 const MARGIN = 16
 const WHEEL_STEP = 50
 
+/** A group with the unsaved changes from the studio on it. */
+function dressed(group: Group, { title, ...look }: ReturnType<typeof preview>): Group {
+  return { ...group, name: title, look }
+}
+
 export function Songs(): ReactElement {
-  const { library, playback, user, settings, ui } = useApp()
-  const { tracks } = library
+  const { library, playback, user, settings, ui, horizon } = useApp()
+  const tracks = useTracks()
   const side = ui.songsSide
 
   const [query, setQuery] = useState('')
@@ -36,7 +51,8 @@ export function Songs(): ReactElement {
   const [open, setOpen] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const [unfolded, setUnfolded] = useState<string | null>(null)
-  const [panel, setPanel] = useState<'settings' | { menu: Track } | null>(null)
+  const [panel, setPanel] = useState<'settings' | { menu: Track; row: string } | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
   /** Follows `ui.songsOpen` a moment later, so the cards are in place before they slide in. */
   const [shown, setShown] = useState(false)
   const [sliding, setSliding] = useState(false)
@@ -63,9 +79,9 @@ export function Songs(): ReactElement {
   const at = Math.max(0, found)
 
   /** Selects a song in the full list, with its group open. */
-  const reveal = (id: string | null): void => {
+  const reveal = (id: string | null, prefer: string | null = playback.contextKey): void => {
     const group =
-      groups.find((g) => g.key === playback.contextKey && g.tracks.some((t) => t.id === id)) ??
+      groups.find((g) => g.key === prefer && g.tracks.some((t) => t.id === id)) ??
       groups.find((g) => g.tracks.some((t) => t.id === id)) ??
       null
     setOpen(group?.key ?? null)
@@ -81,11 +97,14 @@ export function Songs(): ReactElement {
       setShown(false)
       return () => window.clearTimeout(settle)
     }
-    setQuery('')
-    setLovedOnly(false)
-    setPanel(null)
-    reveal(playback.trackId)
-    search.current?.focus({ preventScroll: true })
+    // Unless something is half done in the studio: then that comes back as it was.
+    if (!draft) {
+      setQuery('')
+      setLovedOnly(false)
+      setPanel(null)
+      reveal(playback.trackId)
+      search.current?.focus({ preventScroll: true })
+    }
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => setShown(true))
     })
@@ -101,7 +120,7 @@ export function Songs(): ReactElement {
   const [last, setLast] = useState(playback.trackId)
   if (last !== playback.trackId) {
     const row = rows[at]
-    if (row?.kind === 'song' && row.track.id === last) {
+    if (!draft && row?.kind === 'song' && row.track.id === last) {
       const next = rows.find((r) => r.kind === 'song' && r.track.id === playback.trackId)
       if (next) setFocus(next.key)
     }
@@ -121,16 +140,25 @@ export function Songs(): ReactElement {
     if (next) setFocus(next.key)
   }
 
-  const play = (row: Row & { kind: 'song' }): void => {
-    setFocus(row.key)
+  /** A song together with the list it is in, so the music carries on from there. */
+  const chosen = (
+    row: Row & { kind: 'song' }
+  ): { id: string; context: string[]; contextKey: string } => {
     const list = row.group?.tracks ?? rows.flatMap((r) => (r.kind === 'song' ? r.track : []))
-    mirage.dispatch({
-      type: 'play',
+    return {
       id: row.track.id,
       context: list.map((t) => t.id),
       contextKey: row.group?.key ?? 'found'
-    })
+    }
   }
+
+  const play = (row: Row & { kind: 'song' }): void => {
+    setFocus(row.key)
+    mirage.dispatch({ type: 'play', ...chosen(row) })
+  }
+
+  /** The song whose card is out of the list, on its way to the big view. */
+  const out = ['pulling', 'back', 'loose'].includes(horizon.phase) ? horizon.trackId : null
 
   const pick = (row: Row): void => {
     if (row.kind === 'song') return play(row)
@@ -146,7 +174,60 @@ export function Songs(): ReactElement {
     return () => window.clearTimeout(timer)
   }, [unfolded])
 
-  const close = (): void => mirage.command({ type: 'songs', open: false })
+  // What the studio is working on. It is looked up again each time, because a
+  // scan or another change can happen while the studio is open.
+  const target = useMemo<Target | null>(() => {
+    if (!draft) return null
+    const group = groups.find((g) => g.key === draft.row)
+    if (group) return { kind: 'group', group }
+    const track = library.tracks.find((t) => t.id === draft.id)
+    const shownAs = tracks.find((t) => t.id === draft.id)
+    if (!track || !shownAs) return null
+    return { kind: 'song', track, saved: user.edits[track.id], album: albumOf(shownAs, tracks) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft?.row, draft?.id, groups, library.tracks, tracks, user.edits])
+  if (draft && !target && !library.scan.busy) setDraft(null)
+
+  const inStudio = draft !== null
+  useEffect(() => mirage.command({ type: 'studio', on: inStudio }), [inStudio])
+
+  const openStudio = (row: Row): void => {
+    setPanel(null)
+    setFocus(row.key)
+    setDraft({
+      row: row.key,
+      id: row.kind === 'song' ? row.track.id : row.key,
+      patch: {},
+      whole: false,
+      leaving: false
+    })
+  }
+  const closeStudio = (): void => {
+    setDraft(null)
+    search.current?.focus({ preventScroll: true })
+  }
+  /** Closes the studio, but asks first when there is something to lose. */
+  const leaveStudio = (): void => {
+    if (!draft || !target) return
+    if (isDirty(target, draft) && !draft.leaving) setDraft({ ...draft, leaving: true })
+    else if (draft.leaving) setDraft({ ...draft, leaving: false })
+    else closeStudio()
+  }
+
+  // Changing an artist or album can move a song to another group. Go along with it.
+  const [moved, setMoved] = useState<{ id: string; from: typeof user } | null>(null)
+  if (moved && moved.from !== user) {
+    setMoved(null)
+    if (!filtering) reveal(moved.id, open)
+  }
+  const saveStudio = (): void => {
+    if (!draft || !target) return
+    saveDraft(target, draft)
+    if (target.kind === 'song') setMoved({ id: draft.id, from: user })
+    closeStudio()
+  }
+
+  const close = (): void => (draft ? leaveStudio() : mirage.command({ type: 'songs', open: false }))
 
   // Listens on the window: the focused element may just have left the page.
   const onKeyDown = useEffectEvent((e: KeyboardEvent): void => {
@@ -158,11 +239,15 @@ export function Songs(): ReactElement {
       PageUp: -6
     }
     if (e.key === 'Escape') {
-      if (panel) setPanel(null)
+      if (draft) leaveStudio()
+      else if (panel) setPanel(null)
       else if (query || lovedOnly) clearFilter()
       else close()
-    } else if (panel || typing) return
-    else if (steps[e.key]) {
+    } else if (draft || panel || typing) return
+    else if (e.ctrlKey && e.key.toLowerCase() === 'e' && rows[at]) {
+      e.preventDefault()
+      openStudio(rows[at])
+    } else if (steps[e.key]) {
       e.preventDefault()
       step(steps[e.key]!)
     } else if (e.key === 'Enter' && e.target === search.current && rows[at]) {
@@ -173,12 +258,20 @@ export function Songs(): ReactElement {
   })
   useEffect(() => {
     const listener = (e: KeyboardEvent): void => onKeyDown(e)
+    // Without this, a file that misses the studio would open in place of the songs.
+    const stay = (e: DragEvent): void => e.preventDefault()
     window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
+    window.addEventListener('dragover', stay)
+    window.addEventListener('drop', stay)
+    return () => {
+      window.removeEventListener('keydown', listener)
+      window.removeEventListener('dragover', stay)
+      window.removeEventListener('drop', stay)
+    }
   }, [])
 
   const onWheel = (e: WheelEvent): void => {
-    if (panel) return
+    if (panel || draft) return
     wheel.current += e.deltaY
     const steps = Math.trunc(wheel.current / WHEEL_STEP)
     if (!steps) return
@@ -194,7 +287,7 @@ export function Songs(): ReactElement {
     .map((row, i): Placed => ({ row, at: Math.max(0, at - reach) + i - at }))
   const cards = useFolding(visible)
   const unfoldedAt = visible.find((p) => p.row.key === unfolded)?.at ?? 0
-  const hidden = !shown || panel !== null || !tracks.length
+  const hidden = !shown || panel !== null || draft !== null || !tracks.length
   const songCount = filtering ? countSongs(rows.length) : ''
 
   return (
@@ -225,11 +318,19 @@ export function Songs(): ReactElement {
             space
           )
           if (leaving || hidden) where.opacity = 0
+          // In the studio, the card itself moves to the top and shows every change.
+          const working = shown && draft?.row === row.key && target !== null
+          if (working) {
+            where.x = side === 'right' ? -34 : 34
+            where.y = STUDIO_TOP - 80 - (middle - CARD_H / 2)
+            where.opacity = 1
+          }
           const common = {
             place: where,
             side,
             height: strip.height,
-            selected,
+            selected: selected || working,
+            still: working,
             wait: sliding ? Math.abs(offset) * 26 : 0,
             onSelect: () => setFocus(row.key),
             onPick: () => pick(row)
@@ -239,7 +340,8 @@ export function Songs(): ReactElement {
               <GroupCard
                 key={row.key}
                 {...common}
-                group={row.group}
+                group={working ? dressed(row.group, preview(target, draft.patch)) : row.group}
+                onStudio={() => openStudio(row)}
                 open={row.key === open}
                 current={current}
                 onPlay={() => {
@@ -262,19 +364,24 @@ export function Songs(): ReactElement {
               {...common}
               className={unfolding ? 'unfold' : ''}
               from={unfolding ? (unfoldedAt - offset) * PITCH : 0}
-              track={row.track}
+              track={working ? (preview(target, draft.patch) as Track) : row.track}
               current={current}
               playing={playback.playing}
               loved={user.loved.includes(row.track.id)}
               queued={playback.queue.includes(row.track.id)}
-              onMenu={() => setPanel({ menu: row.track })}
+              away={row.track.id === out}
+              onPull={(at) =>
+                mirage.command({ type: 'horizon:pull', pull: { ...chosen(row), side, ...at } })
+              }
+              onMenu={() => setPanel({ menu: row.track, row: row.key })}
             />
           )
         })}
 
         <div
           className="find glass"
-          data-open={shown || undefined}
+          data-open={(shown && !draft) || undefined}
+          inert={draft !== null}
           style={{ [side]: MARGIN, top: MARGIN }}
         >
           <Behind style={{ [side]: -MARGIN, top: -MARGIN }} />
@@ -327,7 +434,7 @@ export function Songs(): ReactElement {
           </button>
         </div>
 
-        {shown && filtering && !rows.length && !panel && (
+        {shown && filtering && !rows.length && !panel && !draft && (
           <p className="nothing glass" style={{ [side]: MARGIN }}>
             <Behind style={{ [side]: -MARGIN, top: -(middle - 32) }} />
             <span className="tint" />
@@ -344,7 +451,40 @@ export function Songs(): ReactElement {
           <SettingsPanel side={side} open={shown} onClose={() => setPanel(null)} />
         )}
         {panel !== null && panel !== 'settings' && (
-          <SongMenu side={side} open={shown} track={panel.menu} onClose={() => setPanel(null)} />
+          <SongMenu
+            side={side}
+            open={shown}
+            track={panel.menu}
+            onHorizon={() => {
+              const row = rows.find((r) => r.key === panel.row)
+              setPanel(null)
+              if (row?.kind !== 'song') return
+              // As if the card had been pulled from the middle of the list.
+              const x = window.screenX + (side === 'right' ? strip.width - 160 : 160)
+              const y = window.screenY + middle
+              mirage.command({
+                type: 'horizon:show',
+                pull: { ...chosen(row), side, x, y, from: { x, y } }
+              })
+            }}
+            onStudio={() => {
+              const row = rows.find((r) => r.key === panel.row)
+              if (row) openStudio(row)
+            }}
+            onClose={() => setPanel(null)}
+          />
+        )}
+        {draft && target && (
+          <Studio
+            side={side}
+            open={shown}
+            target={target}
+            draft={draft}
+            onChange={(change) => setDraft({ ...draft, ...change })}
+            onSave={saveStudio}
+            onLeave={leaveStudio}
+            onDiscard={closeStudio}
+          />
         )}
       </main>
     </StripContext>

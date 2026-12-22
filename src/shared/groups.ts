@@ -1,10 +1,12 @@
-import type { GroupBy, Track, UserData } from './types'
+import type { GroupBy, Look, Track, UserData } from './types'
 
 export interface Group {
   key: string
   name: string
   /** Set for playlists the user made; folders, artists and albums have none. */
   playlistId?: string
+  /** How the user dressed it up in the studio. */
+  look?: Look
   tracks: Track[]
 }
 
@@ -39,7 +41,7 @@ export function buildGroups(tracks: Track[], user: UserData, by: GroupBy): Group
           collator.compare(a.title, b.title)
       )
     }))
-  return [...playlists, ...auto]
+  return [...playlists, ...auto].map((group) => ({ ...group, look: user.looks[group.key] }))
 }
 
 const plain = (text: string): string =>

@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
 import { existsSync, watch, type FSWatcher } from 'node:fs'
-import { mkdir, readdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { nativeImage } from 'electron'
 import { parseFile, selectCover } from 'music-metadata'
 import { tintFor } from '@shared/art'
 import type { Library as LibraryState, Track } from '@shared/types'
+import { fingerprint } from './fingerprint'
 import { JsonFile } from './json-file'
 import { folderName, guessFromName, isAudio } from './tags'
 
@@ -21,7 +22,7 @@ interface Cache {
   entries: Entry[]
 }
 
-const VERSION = 1
+const VERSION = 2
 const PARALLEL = 6
 const COVER_SIZE = 480
 
@@ -29,7 +30,8 @@ const inside = (path: string, folder: string): boolean =>
   path === folder ||
   path.startsWith(folder.replace(/[\\/]$/, '') + (folder.includes('\\') ? '\\' : '/'))
 
-const idOf = (path: string): string =>
+/** How songs were recognised before `fingerprint`: by where they are. */
+const legacyId = (path: string): string =>
   createHash('sha1')
     .update(process.platform === 'win32' ? path.toLowerCase() : path)
     .digest('hex')
@@ -49,7 +51,7 @@ export class Library {
     dataFolder: string,
     private readonly changed: () => void
   ) {
-    this.cache = new JsonFile<Cache>(join(dataFolder, 'library.json'), 1500)
+    this.cache = new JsonFile<Cache>(join(dataFolder, 'library.json'), { delay: 1500 })
     this.covers = join(dataFolder, 'covers')
     const saved = this.cache.read()
     if (saved.version === VERSION) {
@@ -63,6 +65,11 @@ export class Library {
 
   get ids(): Set<string> {
     return new Set(this.entries.keys())
+  }
+
+  /** Old ids of the songs in the library, with their new ones. */
+  get legacyIds(): Map<string, string> {
+    return new Map([...this.entries].map(([id, entry]) => [legacyId(entry.path), id]))
   }
 
   pathOf(id: string): string | null {
@@ -90,19 +97,19 @@ export class Library {
     for (const folder of folders) if (!missing.includes(folder)) await this.walk(folder, found)
     if (run !== this.run) return
 
+    const known = new Map([...this.entries.values()].map((e) => [e.path, e]))
     const next = new Map<string, Entry>()
     for (const [id, entry] of this.entries) {
       if (missing.some((folder) => inside(entry.path, folder))) next.set(id, entry)
     }
 
-    const todo: { id: string; path: string; size: number; changed: number }[] = []
+    const todo: { path: string; size: number; changed: number }[] = []
     for (const path of found) {
-      const id = idOf(path)
       const info = await stat(path).catch(() => null)
       if (!info) continue
-      const old = this.entries.get(id)
-      if (old && old.size === info.size && old.changed === info.mtimeMs) next.set(id, old)
-      else todo.push({ id, path, size: info.size, changed: info.mtimeMs })
+      const old = known.get(path)
+      if (old && old.size === info.size && old.changed === info.mtimeMs) next.set(old.track.id, old)
+      else todo.push({ path, size: info.size, changed: info.mtimeMs })
     }
     if (run !== this.run) return
 
@@ -111,10 +118,15 @@ export class Library {
     this.changed()
 
     await mkdir(this.covers, { recursive: true })
+    const taken = new Set(next.keys())
     let shown = Date.now()
     const worker = async (): Promise<void> => {
-      for (let job = todo.pop(); job; job = todo.pop()) {
-        const { id, ...file } = job
+      for (let file = todo.pop(); file; file = todo.pop()) {
+        const base = await fingerprint(file.path, file.size).catch(() => legacyId(file!.path))
+        // The same song can be in two folders. Each copy gets an id of its own.
+        let id = base
+        for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
+        taken.add(id)
         const track = await this.read(id, file.path)
         if (run !== this.run) return
         this.entries.set(id, { ...file, track })
@@ -131,6 +143,15 @@ export class Library {
     this.scan = { busy: false, done: 0, total: 0 }
     this.cache.save(() => ({ version: VERSION, entries: [...this.entries.values()] }))
     this.changed()
+    await this.tidyCovers()
+  }
+
+  private async tidyCovers(): Promise<void> {
+    for (const name of await readdir(this.covers).catch(() => [])) {
+      if (!this.entries.has(name.replace(/\.jpg$/, ''))) {
+        await unlink(join(this.covers, name)).catch(() => {})
+      }
+    }
   }
 
   private async walk(folder: string, found: string[]): Promise<void> {

@@ -1,24 +1,30 @@
-import { join } from 'node:path'
-import { BrowserWindow, desktopCapturer, screen, type Display } from 'electron'
+import { desktopCapturer, screen, type BrowserWindow, type Display } from 'electron'
 import {
+  CORE,
   corePosition,
   dockAt,
   growsUp,
+  PLAYER_WINDOW,
   playerBounds,
   songsBounds,
   type Rect
 } from '@shared/geometry'
 import type { Dock, ScreenSource, Settings, Side, Ui } from '@shared/types'
+import type { Clicks } from './clicks'
+import { createWindow } from './window'
 
 const MOVE_MS = 340
 /** The song cards need this long to slide out before their window can go. */
 const SONGS_OUT_MS = 420
 
 interface Options {
+  clicks: Clicks
   dock: Partial<Dock>
   settings: Settings
   /** Something in `ui` changed. */
   changed: () => void
+  /** The windows may be in the wrong order, front to back. */
+  stack: () => void
   /** The player was dropped in a new place. */
   moved: (dock: Dock) => void
 }
@@ -38,6 +44,10 @@ export class Shell {
   private dragging: NodeJS.Timeout | null = null
   private hiding: NodeJS.Timeout | null = null
   private blurredAt = 0
+  /** The parts of the player that can be seen. It says so itself whenever they change. */
+  private playerParts: readonly Rect[] = [
+    { x: PLAYER_WINDOW.coreX, y: PLAYER_WINDOW.coreY, width: CORE.width, height: CORE.height }
+  ]
 
   constructor(private readonly options: Options) {
     this.settings = options.settings
@@ -53,6 +63,7 @@ export class Shell {
       songsSide: this.songsSide(),
       growUp: growsUp(display.workArea, this.dock),
       tucked: false,
+      studio: false,
       displayId: display.id,
       shortcut: null
     }
@@ -62,15 +73,21 @@ export class Shell {
     this.songs = createWindow('songs', songsBounds(display.workArea, this.ui.songsSide), true)
     this.protect()
 
-    this.player.once('ready-to-show', () => {
-      this.player.showInactive()
-      this.clickThrough(true)
+    options.clicks.watch(this.player, () => this.playerParts)
+    // The whole strip takes the mouse while the songs are open: scrolling works anywhere in it.
+    options.clicks.watch(this.songs, () => {
+      const { width, height } = this.songs.getBounds()
+      return this.ui.songsOpen ? [{ x: 0, y: 0, width, height }] : []
     })
+
+    this.player.once('ready-to-show', () => this.player.showInactive())
     this.songs.on('blur', () => {
-      if (!this.ui.songsOpen || this.busy) return
+      if (!this.ui.songsOpen || this.busy || this.ui.studio) return
       this.blurredAt = Date.now()
       this.openSongs(false)
     })
+    // Windows lifts the songs to the front whenever they get the focus back.
+    this.songs.on('focus', () => options.stack())
     const relayout = (): void => this.relayout()
     screen.on('display-metrics-changed', relayout)
     screen.on('display-removed', relayout)
@@ -102,8 +119,8 @@ export class Shell {
       this.songs.show()
       this.songs.focus()
       this.protect()
-      this.player.moveTop()
       this.update({ songsOpen: true, songsSide, tucked: false })
+      this.options.stack()
     } else if (this.ui.songsOpen) {
       this.update({ songsOpen: false })
       this.hiding = setTimeout(() => this.songs.hide(), SONGS_OUT_MS)
@@ -116,12 +133,12 @@ export class Shell {
     this.update({ tucked })
   }
 
-  /** While the pointer is over empty space, clicks go to whatever is behind the player. */
-  clickThrough(on: boolean): void {
-    // Linux can't report the pointer while clicks pass through, so leave it alone there.
-    if (process.platform === 'linux') return
-    if (on) this.player.setIgnoreMouseEvents(true, { forward: true })
-    else this.player.setIgnoreMouseEvents(false)
+  setStudio(studio: boolean): void {
+    this.update({ studio })
+  }
+
+  setPlayerParts(parts: readonly Rect[]): void {
+    this.playerParts = parts
   }
 
   startDrag(): void {
@@ -254,42 +271,4 @@ export class Shell {
     if (this.animation) clearInterval(this.animation)
     this.animation = null
   }
-}
-
-function createWindow(page: 'player' | 'songs', bounds: Rect, focusable: boolean): BrowserWindow {
-  const window = new BrowserWindow({
-    ...bounds,
-    show: false,
-    title: 'Mirage',
-    frame: false,
-    transparent: true,
-    backgroundColor: '#00000000',
-    hasShadow: false,
-    roundedCorners: false,
-    resizable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    alwaysOnTop: true,
-    focusable,
-    webPreferences: {
-      preload: join(import.meta.dirname, '../preload/index.cjs'),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      // The player never has focus, but has to keep playing at full speed.
-      backgroundThrottling: false,
-      autoplayPolicy: 'no-user-gesture-required'
-    }
-  })
-  window.setAlwaysOnTop(true, 'screen-saver')
-  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  window.webContents.on('will-navigate', (event) => event.preventDefault())
-
-  const dev = process.env['ELECTRON_RENDERER_URL']
-  if (dev) void window.loadURL(`${dev}/${page}.html`)
-  else void window.loadFile(join(import.meta.dirname, `../renderer/${page}.html`))
-  return window
 }

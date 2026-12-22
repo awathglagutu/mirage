@@ -88,6 +88,18 @@ export function reducePlayback(p: Playback, action: Action, random = Math.random
   }
 }
 
+/** Gives songs their new ids. See `renameSongs`. */
+export function renamePlayback(p: Playback, ids: ReadonlyMap<string, string>): Playback {
+  const to = (id: string): string => ids.get(id) ?? id
+  return {
+    ...p,
+    trackId: p.trackId && to(p.trackId),
+    queue: p.queue.map(to),
+    context: p.context.map(to),
+    history: p.history.map(to)
+  }
+}
+
 /** Drops songs that are no longer in the library. */
 export function prunePlayback(p: Playback, known: ReadonlySet<string>): Playback {
   const keep = (ids: string[]): string[] => ids.filter((id) => known.has(id))

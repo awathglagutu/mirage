@@ -4,6 +4,7 @@ import { extname } from 'node:path'
 import { Readable } from 'node:stream'
 import { protocol } from 'electron'
 import type { Library } from './library'
+import type { Pictures } from './pictures'
 import { parseRange } from './range'
 import { MIME } from './tags'
 
@@ -26,20 +27,24 @@ export function registerScheme(): void {
 }
 
 /**
- * Serves mirage://track/<id> and mirage://cover/<id>. The windows only ever see
- * ids, so they can't open any file that isn't in the library.
+ * Serves mirage://track/<id>, mirage://cover/<id> and mirage://jacket/<id>. The
+ * windows only ever see ids, so they can't open any other file.
  */
-export function serveMedia(library: Library): void {
+export function serveMedia(library: Library, pictures: Pictures): void {
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url)
     const id = url.pathname.slice(1)
-    const cover = url.host === 'cover'
-    const path = cover ? library.coverOf(id) : library.pathOf(id)
+    const sound = url.host === 'track'
+    const path = sound
+      ? library.pathOf(id)
+      : url.host === 'jacket'
+        ? pictures.pathOf(id)
+        : library.coverOf(id)
     const info = path ? await stat(path).catch(() => null) : null
     if (!path || !info) return new Response(null, { status: 404 })
 
     const headers = new Headers({
-      'Content-Type': cover ? 'image/jpeg' : (MIME[extname(path).toLowerCase()] ?? 'audio/mpeg'),
+      'Content-Type': sound ? (MIME[extname(path).toLowerCase()] ?? 'audio/mpeg') : 'image/jpeg',
       'Accept-Ranges': 'bytes',
       'Access-Control-Allow-Origin': '*',
       'Cache-Control': 'no-cache'

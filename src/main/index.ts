@@ -1,23 +1,40 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import { app, dialog, globalShortcut, ipcMain, session, shell as system } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  ipcMain,
+  screen,
+  session,
+  shell as system
+} from 'electron'
 import { songs as countSongs } from '@shared/format'
-import { emptyPlayback, prunePlayback, reducePlayback } from '@shared/playback'
+import type { Rect } from '@shared/geometry'
+import { applyEdit, picturesIn } from '@shared/looks'
+import { emptyPlayback, prunePlayback, reducePlayback, renamePlayback } from '@shared/playback'
 import { defaultSettings, mergeSettings } from '@shared/settings'
 import type {
   Action,
   AppState,
+  Clock,
   Command,
+  Control,
   Dock,
   Playback,
+  Pull,
   Settings,
   UserAction,
   UserData
 } from '@shared/types'
-import { emptyUser, reduceUser } from '@shared/user'
+import { emptyUser, reduceUser, renameSongs } from '@shared/user'
+import { Clicks } from './clicks'
+import { Horizon } from './horizon'
 import { JsonFile } from './json-file'
 import { Library } from './library'
 import { registerScheme, serveMedia } from './media'
+import { Pictures } from './pictures'
 import { Shell } from './shell'
 import { createTray } from './tray'
 
@@ -41,7 +58,7 @@ else app.quit()
 
 function start(): void {
   const data = app.getPath('userData')
-  const file = new JsonFile<Saved>(join(data, 'mirage.json'))
+  const file = new JsonFile<Saved>(join(data, 'mirage.json'), { backup: true })
   const saved = file.read()
   const firstRun = !saved.settings
 
@@ -59,27 +76,81 @@ function start(): void {
 
   const library = new Library(data, () => {
     // Wait for the scan to finish: until then, "not found" may mean "not yet".
-    if (!library.state.scan.busy) playback = prunePlayback(playback, library.ids)
-    send({ library: library.state, playback })
+    if (!library.state.scan.busy) {
+      const ids = library.legacyIds
+      user = renameSongs(user, ids)
+      playback = prunePlayback(renamePlayback(playback, ids), library.ids)
+    }
+    send({ library: library.state, playback, user })
   })
 
+  const pictures = new Pictures(data)
+  // Never clean up when the saved data could not be read: everything would look unused.
+  if (saved.user) void pictures.tidy(picturesIn(user.edits, user.looks))
+
+  const clicks = new Clicks()
+
+  /**
+   * Puts the windows in order. On the screen and for the mouse alike, the player
+   * is in front, then the songs, then Horizon. Only a card on its way to become
+   * Horizon passes over everything, and that one takes no clicks.
+   */
+  function stack(): void {
+    const resting = horizon.view.phase === 'open' || horizon.view.phase === 'hidden'
+    const order = resting
+      ? [horizon.window, shell.songs, shell.player]
+      : [shell.songs, shell.player, horizon.window]
+    for (const window of order) {
+      if (window && !window.isDestroyed() && window.isVisible()) window.moveTop()
+    }
+  }
+
   const shell = new Shell({
+    clicks,
     dock,
     settings,
-    changed: () => send({ ui: shell.ui }),
+    stack,
+    changed: () => {
+      const { songsOpen, songsSide, displayId } = shell.ui
+      horizon.makeRoom(songsOpen ? { side: songsSide, displayId } : null)
+      send({ ui: shell.ui })
+    },
     moved: (to) => {
       dock = to
       save()
     }
   })
 
-  const state = (): AppState => ({ library: library.state, playback, user, settings, ui: shell.ui })
+  const horizon = new Horizon({
+    clicks,
+    settings,
+    stack,
+    changed: () => send({ horizon: horizon.view }),
+    play: ({ id, context, contextKey }) => {
+      // Pulling out the song that is already playing doesn't start it again.
+      if (playback.trackId !== id) dispatch({ type: 'play', id, context, contextKey })
+      else if (!playback.playing) dispatch({ type: 'toggle' })
+    },
+    // The card has left the list, so the list goes back to the edge.
+    landed: () => shell.openSongs(false)
+  })
+
+  const state = (): AppState => ({
+    library: library.state,
+    playback,
+    user,
+    settings,
+    ui: shell.ui,
+    horizon: horizon.view
+  })
 
   // `shell` calls `changed` only after it is built, so both windows exist here.
   function send(patch: Partial<AppState>): void {
-    for (const window of [shell.player, shell.songs]) {
-      if (!window.isDestroyed()) window.webContents.send('state', patch)
+    for (const window of [shell.player, shell.songs, horizon.window]) {
+      if (window && !window.isDestroyed()) window.webContents.send('state', patch)
     }
+    // Pulling a card out has to work at once, so get ready as soon as there are cards.
+    if (patch.ui?.songsOpen) horizon.prepare()
     tray.refresh(state())
   }
 
@@ -93,7 +164,7 @@ function start(): void {
     if (playback === before) return
     if (action.type === 'queue' && playback.queue.length > before.queue.length) {
       const track = library.state.tracks.find((t) => t.id === action.id)
-      if (track) announce('Up next', track.title)
+      if (track) announce('Up next', applyEdit(track, user.edits[track.id]).title)
     }
     if (playback.startId !== before.startId) seconds = 0
     send({ playback })
@@ -103,6 +174,7 @@ function start(): void {
   function change(patch: Partial<Settings>): void {
     settings = mergeSettings(settings, patch)
     shell.applySettings(settings)
+    horizon.applySettings(settings)
     if (app.isPackaged && patch.startWithWindows !== undefined) {
       app.setLoginItemSettings({ openAtLogin: settings.startWithWindows })
     }
@@ -128,13 +200,20 @@ function start(): void {
       buttonLabel: 'Add folder',
       properties: ['openDirectory', 'multiSelections']
     }
-    const result = shell.ui.songsOpen
-      ? await dialog.showOpenDialog(shell.songs, options)
-      : await dialog.showOpenDialog(options)
-    shell.busy = false
+    const asking = shell.ui.songsOpen
+      ? dialog.showOpenDialog(shell.songs, options)
+      : dialog.showOpenDialog(options)
+    const result = await asking.finally(() => (shell.busy = false))
     if (result.canceled) return
     change({ folders: [...settings.folders, ...result.filePaths] })
     await scan(true)
+  }
+
+  function showHorizon(pull?: Pull): void {
+    const { displayId } = shell.ui
+    const display = screen.getAllDisplays().find((d) => d.id === displayId)
+    horizon.prepare()
+    horizon.show(pull ?? null, display ?? screen.getPrimaryDisplay())
   }
 
   async function command(c: Command): Promise<void> {
@@ -145,6 +224,25 @@ function start(): void {
         break
       case 'tuck':
         shell.tuck(c.on)
+        break
+      case 'studio':
+        shell.setStudio(c.on)
+        break
+      case 'horizon:pull':
+        horizon.startPull(c.pull)
+        break
+      case 'horizon:release':
+        horizon.release()
+        break
+      case 'horizon:drag':
+        if (c.phase === 'start') horizon.startDrag(c.from)
+        else horizon.endDrag()
+        break
+      case 'horizon:show':
+        showHorizon(c.pull)
+        break
+      case 'horizon:close':
+        horizon.close()
         break
       case 'folder:add':
         await addFolder()
@@ -170,6 +268,7 @@ function start(): void {
     songs: () => shell.toggleSongs(),
     show: () => shell.tuck(false),
     toggle: () => dispatch({ type: 'toggle' }),
+    horizon: () => (horizon.view.phase === 'open' ? horizon.close() : showHorizon()),
     next: () => dispatch({ type: 'next' }),
     prev: () => dispatch({ type: 'prev' }),
     addFolder: () => void addFolder(),
@@ -179,6 +278,7 @@ function start(): void {
   ipcMain.handle('state', state)
   ipcMain.handle('resume', () => seconds)
   ipcMain.handle('screen-source', (_, displayId: number) => shell.screenSource(displayId))
+  ipcMain.handle('add-picture', (_, jpeg: unknown) => pictures.add(jpeg))
   ipcMain.on('dispatch', (_, action: Action) => dispatch(action))
   ipcMain.on('user', (_, action: UserAction) => {
     user = reduceUser(user, action, randomUUID)
@@ -194,7 +294,19 @@ function start(): void {
     seconds = value
     save()
   })
-  ipcMain.on('solid', (_, on: boolean) => shell.clickThrough(!on))
+  ipcMain.on('parts', (event, parts: Rect[]) => {
+    if (event.sender === shell.player.webContents) shell.setPlayerParts(parts)
+  })
+  ipcMain.on('hold', (event, on: boolean) => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (window) clicks.hold(window, on)
+  })
+  // The clock goes from the player to Horizon, and its buttons the other way.
+  ipcMain.on('time', (_, time: Clock) => horizon.window?.webContents.send('time', time))
+  ipcMain.on('control', (_, control: Control) => shell.player.webContents.send('control', control))
+  ipcMain.on('sound', (_, sound: Float32Array) => {
+    if (horizon.view.phase !== 'hidden') horizon.window?.webContents.send('sound', sound)
+  })
   ipcMain.on('drag', (_, phase: 'start' | 'end') =>
     phase === 'start' ? shell.startDrag() : shell.endDrag()
   )
@@ -204,7 +316,7 @@ function start(): void {
     allow(permission === 'media' || permission === 'display-capture')
   )
 
-  serveMedia(library)
+  serveMedia(library, pictures)
   tray.refresh(state())
 
   if (globalShortcut.register(SONGS_SHORTCUT, () => shell.toggleSongs())) {
@@ -213,6 +325,7 @@ function start(): void {
   app.on('second-instance', () => shell.openSongs(true))
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', () => {
+    clicks.stop()
     globalShortcut.unregisterAll()
     file.flush()
     library.flush()

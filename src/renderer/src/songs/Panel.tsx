@@ -6,6 +6,7 @@ import { Behind } from './glass'
 
 const { mirage } = window
 const MARGIN = 16
+/** Just below the search bar. */
 const TOP = 76
 
 /** A larger piece of glass, for settings and menus. */
@@ -13,19 +14,23 @@ export function Panel(props: {
   side: Side
   title: string
   open: boolean
+  /** Distance from the top of the screen. */
+  top?: number
+  /** Stays in view below the part that scrolls. */
+  footer?: ReactNode
   onClose(): void
   children: ReactNode
 }): ReactElement {
-  const { side, open } = props
+  const { side, open, top = TOP } = props
   return (
     <section
       className="panel glass"
       aria-label={props.title}
       data-open={open || undefined}
       data-side={side}
-      style={{ [side]: MARGIN, top: TOP, '--mix': '20%' } as CSSProperties}
+      style={{ [side]: MARGIN, top, '--top': `${top}px`, '--mix': '20%' } as CSSProperties}
     >
-      <Behind style={{ [side]: -MARGIN, top: -TOP }} />
+      <Behind style={{ [side]: -MARGIN, top: -top }} />
       <div className="tint" />
       <div className="edge" />
       <div className="panel-body">
@@ -43,6 +48,7 @@ export function Panel(props: {
         </header>
         {props.children}
       </div>
+      {props.footer && <footer>{props.footer}</footer>}
     </section>
   )
 }
@@ -86,6 +92,8 @@ export function SongMenu(props: {
   side: Side
   open: boolean
   track: Track
+  onStudio(): void
+  onHorizon(): void
   onClose(): void
 }): ReactElement {
   const { user } = useApp()
@@ -93,6 +101,14 @@ export function SongMenu(props: {
   const [name, setName] = useState('')
   return (
     <Panel side={props.side} open={props.open} title={track.title} onClose={props.onClose}>
+      <button type="button" className="wide" onClick={props.onStudio}>
+        <Icon name="brush" />
+        Open in the studio
+      </button>
+      <button type="button" className="wide" onClick={props.onHorizon}>
+        <Icon name="sun" />
+        Open in Horizon
+      </button>
       <h2>Playlists</h2>
       {user.playlists.length > 0 && (
         <ul className="choices">
@@ -275,7 +291,7 @@ function Choice<T extends string>(props: {
   )
 }
 
-function Switch(props: {
+export function Switch(props: {
   label: string
   hint?: string
   on: boolean
