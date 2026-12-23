@@ -33,10 +33,26 @@
 
 .card > .tint,
 .card > .art,
+.card > .veil,
+.card > .shine,
 .card > .text,
 .card > .edge {
   opacity: var(--ink);
   transition: opacity 0.32s ease-out var(--wait);
+}
+
+/* The one in the middle leans towards you: it can be pulled out. */
+.card.selected[data-side='right']:hover {
+  translate: -7px 0;
+}
+
+.card.selected[data-side='left']:hover {
+  translate: 7px 0;
+}
+
+.card.away {
+  opacity: 0 !important;
+  transition: none !important;
 }
 
 /* A faded card comes back when you point at it. */
@@ -45,6 +61,15 @@
   --ink: 1 !important;
   opacity: 1 !important;
   transition-delay: 0ms;
+}
+
+/* The lean has a pace of its own, apart from the travelling. */
+.card.selected {
+  transition:
+    transform 0.42s var(--ease) var(--wait),
+    translate 0.25s var(--ease),
+    opacity 0.32s ease-out var(--wait),
+    visibility 0.42s var(--wait);
 }
 
 .card.unfold {
@@ -78,6 +103,68 @@
 
 .art span {
   flex: 1;
+}
+
+/* A jacket over the whole card, with a shadow where the title goes. */
+.card[data-fill] .art {
+  mask-image: none;
+}
+
+.veil {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.veil[data-side='right'] {
+  background: linear-gradient(
+    90deg,
+    rgb(14 20 28 / 0.82),
+    rgb(14 20 28 / 0.62) 48%,
+    rgb(14 20 28 / 0.05) 78%
+  );
+}
+
+.veil[data-side='left'] {
+  background: linear-gradient(
+    270deg,
+    rgb(14 20 28 / 0.82),
+    rgb(14 20 28 / 0.62) 52%,
+    rgb(14 20 28 / 0.05) 82%
+  );
+}
+
+/* Foil: a band of light that sweeps by, then follows the pointer. */
+.shine {
+  position: absolute;
+  inset: 1px;
+  border-radius: 17px;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  background: linear-gradient(
+    112deg,
+    transparent 41%,
+    rgb(255 206 150 / 0.75) 46%,
+    rgb(255 255 255 / 0.95) 50%,
+    rgb(150 226 255 / 0.75) 54%,
+    transparent 59%
+  );
+  background-size: 300% 100%;
+  background-position: calc((150% - var(--at, 130%)) / 2) 0;
+}
+
+.card.selected .shine {
+  animation: sweep 1.5s 0.25s var(--ease);
+}
+
+@keyframes sweep {
+  from {
+    background-position: 85% 0;
+  }
+  to {
+    background-position: 15% 0;
+  }
 }
 
 .hit {
@@ -289,7 +376,9 @@
   position: absolute;
   z-index: 65;
   width: 344px;
-  max-height: calc(100% - 92px);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - var(--top) - 16px);
   border-radius: 22px;
   opacity: 0;
   transition: opacity 0.2s;
@@ -312,7 +401,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: calc(100vh - 92px);
+  min-height: 0;
   padding: 16px 20px 20px;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -436,6 +525,10 @@
   background: #fff;
   color: #14212b;
   font-weight: 600;
+}
+
+.panel-body > * {
+  flex: none;
 }
 
 .switch {

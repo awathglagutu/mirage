@@ -31,15 +31,22 @@ export const PLAYER_WINDOW = {
   coreY: EXTRA + PAD
 }
 
-export const SONGS_WIDTH = 520
 /** How far the player steps aside while the songs are open on its side. */
 export const STEP_ASIDE = 424
+/**
+ * The song window ends exactly where the player starts, so the two never cover
+ * each other. All of it takes the mouse, also between the cards.
+ */
+export const SONGS_WIDTH = GAP + STEP_ASIDE
+
+/** On a narrow screen there is no room to step aside, and the player stays on top of the songs. */
+export const hasRoom = (area: Rect): boolean => area.width > SONGS_WIDTH + WIDE + 160
 
 const clamp = (n: number, min: number, max: number): number => Math.max(min, Math.min(max, n))
 
 /** Top left corner of the core for a docked player. */
 export function corePosition(area: Rect, dock: Dock, aside: boolean): { x: number; y: number } {
-  const inset = GAP + (aside && area.width > SONGS_WIDTH + WIDE + 80 ? STEP_ASIDE : 0)
+  const inset = GAP + (aside && hasRoom(area) ? STEP_ASIDE : 0)
   const free = area.height - CORE.height - 2 * GAP
   return {
     x: Math.round(dock.side === 'left' ? area.x + inset : area.x + area.width - CORE.width - inset),
@@ -68,6 +75,15 @@ export function dockAt(area: Rect, displayId: number, core: { x: number; y: numb
 /** The player opens upwards in the lower part of the screen. */
 export function growsUp(area: Rect, dock: Dock): boolean {
   return corePosition(area, dock, false).y - area.y > area.height * 0.45
+}
+
+/**
+ * What is left of the screen beside the open songs, and the player that stepped
+ * aside for them. Never less than `needs`, even if that means overlapping.
+ */
+export function besideSongs(area: Rect, side: Side, needs: number): Rect {
+  const taken = Math.min(SONGS_WIDTH + CORE.width + GAP, Math.max(0, area.width - needs))
+  return { ...area, x: side === 'left' ? area.x + taken : area.x, width: area.width - taken }
 }
 
 export function songsBounds(area: Rect, side: Side): Rect {

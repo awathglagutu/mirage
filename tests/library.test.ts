@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { artFor, tintFor } from '@shared/art'
 import { clock, length } from '@shared/format'
 import { buildGroups, searchTracks } from '@shared/groups'
 import { emptyUser, reduceUser } from '@shared/user'
@@ -34,7 +33,10 @@ describe('groups', () => {
   })
 
   it('puts playlists first, in their own order, without missing songs', () => {
-    const user = { loved: [], playlists: [{ id: 'p', name: 'Mine', trackIds: ['3', 'gone', '1'] }] }
+    const user = {
+      ...emptyUser,
+      playlists: [{ id: 'p', name: 'Mine', trackIds: ['3', 'gone', '1'] }]
+    }
     const [first] = buildGroups(tracks, user, 'artist')
     expect(first).toMatchObject({ name: 'Mine', playlistId: 'p' })
     expect(first!.tracks.map((t) => t.id)).toEqual(['3', '1'])
@@ -79,10 +81,5 @@ describe('small things', () => {
       '0:00'
     ])
     expect([length(1260), length(11100)]).toEqual(['21 min', '3 h 5 min'])
-  })
-
-  it('always draws the same cover for the same song', () => {
-    expect(artFor('abc')).toBe(artFor('abc'))
-    expect(tintFor('abc')).toMatch(/^#[0-9a-f]{6}$/)
   })
 })

@@ -1,4 +1,5 @@
 import { Menu, nativeImage, Tray } from 'electron'
+import { applyEdit } from '@shared/looks'
 import type { AppState } from '@shared/types'
 import icon from '../../resources/tray.png?asset'
 
@@ -6,6 +7,7 @@ export interface TrayActions {
   songs(): void
   show(): void
   toggle(): void
+  horizon(): void
   next(): void
   prev(): void
   addFolder(): void
@@ -19,9 +21,17 @@ export function createTray(actions: TrayActions): { refresh(state: AppState): vo
   let shown = ''
 
   return {
-    refresh({ library, playback, ui }) {
-      const track = library.tracks.find((t) => t.id === playback.trackId)
-      const key = [track?.id, playback.playing, ui.songsOpen, ui.tucked].join()
+    refresh({ library, playback, user, ui, horizon }) {
+      const found = library.tracks.find((t) => t.id === playback.trackId)
+      const track = found && applyEdit(found, user.edits[found.id])
+      const key = [
+        track?.title,
+        track?.artist,
+        playback.playing,
+        ui.songsOpen,
+        ui.tucked,
+        horizon.phase
+      ].join()
       if (key === shown) return
       shown = key
       tray.setToolTip(track ? `${track.title} – ${track.artist}`.slice(0, 120) : 'Mirage')
@@ -37,6 +47,11 @@ export function createTray(actions: TrayActions): { refresh(state: AppState): vo
           { label: 'Previous song', click: actions.prev },
           { type: 'separator' },
           { label: ui.songsOpen ? 'Hide songs' : 'Show songs', click: actions.songs },
+          {
+            label: horizon.phase === 'open' ? 'Close Horizon' : 'Show Horizon',
+            enabled: !!track,
+            click: actions.horizon
+          },
           { label: 'Bring the player back', visible: ui.tucked, click: actions.show },
           { label: 'Add a music folder…', click: actions.addFolder },
           { type: 'separator' },

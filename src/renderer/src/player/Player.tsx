@@ -5,24 +5,28 @@ import {
   useState,
   type CSSProperties,
   type FocusEvent,
-  type PointerEvent,
   type ReactElement,
   type WheelEvent
 } from 'react'
 import { clock } from '@shared/format'
 import { CORE, EXTRA, GAP, PLAYER_WINDOW, WIDE } from '@shared/geometry'
-import type { Track } from '@shared/types'
-import { useApp, useTrackMap } from '../common/app-state'
+import type { Side, Track } from '@shared/types'
+import { useApp, useTrackMap, useTracks } from '../common/app-state'
 import { Backdrop, shade } from '../common/backdrop'
-import { coverOf } from '../common/cover'
+import { discOf } from '../common/cover'
 import { Heart, Icon } from '../common/icons'
+import { useGrab } from '../common/use-grab'
+import { useVolume } from '../common/use-volume'
 import { useAudio } from './use-audio'
+import { useSoundFeed } from './use-sound-feed'
 
 const { mirage } = window
 const { coreX, coreY } = PLAYER_WINDOW
 const RING = 2 * Math.PI * 17.5
 /** The glass behind the player is drawn at a quarter of its size. It is blurred anyway. */
 const DETAIL = 4
+/** What is left of the player when it is tucked away. The same size is in player.css. */
+const SLIVER = { width: 32, height: 84 }
 
 interface Message {
   title: string
@@ -32,11 +36,11 @@ interface Message {
 }
 
 export function Player({ resume }: { resume: number }): ReactElement {
-  const { library, playback, user, settings, ui } = useApp()
-  const tracks = useTrackMap(library.tracks)
+  const { library, playback, user, settings, ui, horizon } = useApp()
+  const tracks = useTrackMap(useTracks())
   const track = playback.trackId ? tracks.get(playback.trackId) : undefined
 
-  const [volume, setVolume] = useState(settings.volume)
+  const [volume, changeVolume] = useVolume(settings.volume)
   const [message, say] = useMessage()
   const [hover, setHover] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -46,6 +50,18 @@ export function Player({ resume }: { resume: number }): ReactElement {
     [say]
   )
   const audio = useAudio(playback, track, volume, resume, problem)
+
+  // Horizon shows what this window plays, and its buttons end up here.
+  const watched = horizon.phase !== 'hidden'
+  const { seek, previous } = audio
+  useSoundFeed(audio.element, playback.playing && watched)
+  useEffect(() => {
+    if (watched) mirage.sendTime({ at: audio.time, length: audio.length })
+  }, [watched, audio.time, audio.length])
+  useEffect(
+    () => mirage.onControl((c) => (c.type === 'seek' ? seek(c.to) : previous())),
+    [seek, previous]
+  )
 
   // Show the title for a moment whenever another song starts.
   const [announced, setAnnounced] = useState(playback.startId)
@@ -61,15 +77,23 @@ export function Player({ resume }: { resume: number }): ReactElement {
   const idle = useIdle(settings.fadeWhenIdle && !full && !wide && !dragging && !ui.songsOpen)
 
   const { behind, pill } = useGlass(settings.liveGlass, settings.darkness, dragging)
-  useClickThrough()
+  useParts(ui.tucked, ui.side, ui.growUp, wide, full)
   const hoverEvents = useHover(setHover)
-  const drag = useDrag(setDragging, setHover)
+  // Dragging starts anywhere on the player. The main process moves the window.
+  const drag = useGrab({
+    allows: (target) => !target.closest('input'),
+    far: (dx, dy) => Math.hypot(dx, dy) >= 6,
+    start: () => {
+      setDragging(true)
+      setHover(false)
+      mirage.drag('start')
+    },
+    end: () => {
+      setDragging(false)
+      mirage.drag('end')
+    }
+  })
 
-  const changeVolume = (value: number): void => {
-    const next = Math.max(0, Math.min(100, Math.round(value)))
-    setVolume(next)
-    mirage.settings({ volume: next })
-  }
   const onWheel = (e: WheelEvent): void => {
     const next = volume - Math.sign(e.deltaY) * 4
     changeVolume(next)
@@ -100,7 +124,6 @@ export function Player({ resume }: { resume: number }): ReactElement {
           .filter(Boolean)
           .join(' ')}
         data-side={across}
-        data-solid={ui.tucked ? undefined : ''}
         style={
           {
             [across]: coreX,
@@ -140,7 +163,7 @@ export function Player({ resume }: { resume: number }): ReactElement {
             aria-label={ui.songsOpen ? 'Hide the songs' : 'Show the songs'}
             aria-expanded={ui.songsOpen}
             title="Songs"
-            style={{ background: track ? coverOf(track) : undefined }}
+            style={{ background: track ? discOf(track) : undefined }}
             onClick={() => mirage.command({ type: 'songs' })}
           >
             {!track && <Icon name="queue" size={18} />}
@@ -268,14 +291,13 @@ export function Player({ resume }: { resume: number }): ReactElement {
         <button
           type="button"
           className="sliver"
-          data-solid=""
           data-side={ui.side}
           aria-label="Bring the player back"
           title="Bring the player back"
           style={{ [across]: coreX - GAP, top: coreY - 16 }}
           onClick={() => mirage.command({ type: 'tuck', on: false })}
         >
-          <span style={{ background: track ? coverOf(track) : '#2b7f8f' }} />
+          <span style={{ background: track ? discOf(track) : '#2b7f8f' }} />
         </button>
       )}
     </>
@@ -291,6 +313,26 @@ function useMessage(): [Message | null, (message: Message) => void] {
     timer.current = window.setTimeout(() => setMessage(null), next.ring ? 1300 : 2600)
   }, [])
   return [message, say]
+}
+
+/** Tells the main process where in its window the player is, whenever that changes. */
+function useParts(tucked: boolean, side: Side, up: boolean, wide: boolean, full: boolean): void {
+  useEffect(() => {
+    const at = (inset: number, width: number): { x: number; width: number } => ({
+      x: side === 'right' ? PLAYER_WINDOW.width - inset - width : inset,
+      width
+    })
+    const height = CORE.height + (full ? EXTRA : 0)
+    mirage.parts([
+      tucked
+        ? { ...at(coreX - GAP, SLIVER.width), y: coreY - 16, height: SLIVER.height }
+        : {
+            ...at(coreX, wide ? WIDE : CORE.width),
+            y: up ? PLAYER_WINDOW.height - coreY - height : coreY,
+            height
+          }
+    ])
+  }, [tucked, side, up, wide, full])
 }
 
 /** True after a few quiet seconds. */
@@ -325,81 +367,6 @@ function useHover(setHover: (on: boolean) => void): {
     onFocus: (e) => e.target.matches(':focus-visible') && later(true, 0),
     onBlur: (e) => !e.currentTarget.contains(e.relatedTarget) && later(false, 0)
   }
-}
-
-/** Dragging starts anywhere on the player. The main process moves the window. */
-function useDrag(
-  setDragging: (on: boolean) => void,
-  setHover: (on: boolean) => void
-): {
-  onPointerDown(e: PointerEvent<HTMLElement>): void
-  onPointerMove(e: PointerEvent<HTMLElement>): void
-  onPointerUp(): void
-  onLostPointerCapture(): void
-  onClickCapture(e: { stopPropagation(): void; preventDefault(): void }): void
-} {
-  const from = useRef<{ x: number; y: number } | null>(null)
-  const active = useRef(false)
-  const justDragged = useRef(false)
-
-  const end = (): void => {
-    from.current = null
-    if (!active.current) return
-    active.current = false
-    justDragged.current = true
-    window.setTimeout(() => (justDragged.current = false), 80)
-    setDragging(false)
-    mirage.drag('end')
-  }
-
-  return {
-    onPointerDown: (e) => {
-      if (e.button !== 0 || (e.target as Element).closest('input')) return
-      from.current = { x: e.screenX, y: e.screenY }
-    },
-    onPointerMove: (e) => {
-      if (!from.current || active.current) return
-      if (Math.hypot(e.screenX - from.current.x, e.screenY - from.current.y) < 6) return
-      active.current = true
-      e.currentTarget.setPointerCapture(e.pointerId)
-      setDragging(true)
-      setHover(false)
-      mirage.drag('start')
-    },
-    onPointerUp: end,
-    onLostPointerCapture: end,
-    // The button under the pointer must not react to the end of a drag.
-    onClickCapture: (e) => {
-      if (!justDragged.current) return
-      e.stopPropagation()
-      e.preventDefault()
-    }
-  }
-}
-
-/** Only the player itself takes clicks. The empty rest of its window lets them through. */
-function useClickThrough(): void {
-  useEffect(() => {
-    let solid = false
-    const set = (on: boolean): void => {
-      if (on === solid) return
-      solid = on
-      mirage.solid(on)
-    }
-    const move = (e: MouseEvent): void => {
-      if (e.buttons) return
-      set(!!document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-solid]'))
-    }
-    const leave = (e: MouseEvent): void => {
-      if (!e.buttons) set(false)
-    }
-    window.addEventListener('mousemove', move)
-    document.documentElement.addEventListener('mouseleave', leave)
-    return () => {
-      window.removeEventListener('mousemove', move)
-      document.documentElement.removeEventListener('mouseleave', leave)
-    }
-  }, [])
 }
 
 /** Keeps the picture behind the glass up to date while the screen or the player moves. */

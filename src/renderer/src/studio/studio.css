@@ -1,0 +1,287 @@
+.tabs {
+  display: flex;
+  gap: 18px;
+  border-bottom: 1px solid rgb(255 255 255 / 0.2);
+}
+
+.tabs button {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tabs button:hover {
+  border-color: rgb(255 255 255 / 0.4);
+}
+
+.tabs button[aria-selected='true'] {
+  border-color: #fff;
+  font-weight: 600;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 124px;
+  padding: 12px 40px;
+  border: 1.5px dashed rgb(255 255 255 / 0.55);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.08);
+  text-align: center;
+  cursor: pointer;
+}
+
+.drop.small {
+  flex-direction: row;
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.drop:hover:enabled {
+  border-color: #fff;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.problem {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(122 40 34 / 0.75);
+}
+
+.crop {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crop[data-round] {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.crop-picture {
+  flex: none;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.35);
+  cursor: grab;
+  touch-action: none;
+}
+
+.crop-picture:active {
+  cursor: grabbing;
+}
+
+.crop[data-round] .crop-picture {
+  border-radius: 50%;
+}
+
+.crop-zoom {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.crop[data-round] .crop-zoom {
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+
+.panel .crop-zoom .slider {
+  flex: 1;
+}
+
+.shapes {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.shapes button {
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.palettes {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+.palettes button {
+  display: flex;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.palettes i {
+  flex: 1;
+}
+
+.shapes button:hover,
+.palettes button:hover {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.5);
+}
+
+.shapes button[aria-pressed='true'],
+.palettes button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px rgb(14 20 28 / 0.9),
+    0 0 0 4px #fff;
+}
+
+.colours {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.colours label {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.colours .wide {
+  flex: 1;
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+input[type='color'] {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type='color']::-webkit-color-swatch {
+  border: 1px solid rgb(255 255 255 / 0.6);
+  border-radius: 50%;
+}
+
+.swatches {
+  display: flex;
+  gap: 8px;
+}
+
+.swatch {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5);
+  cursor: pointer;
+}
+
+.swatch:hover,
+.swatch[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.own-colour {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1.5px dashed rgb(255 255 255 / 0.7);
+  border-radius: 50%;
+}
+
+.own-colour input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.own-colour:hover,
+.own-colour:focus-within {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 14px;
+}
+
+.with-undo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.panel footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.panel footer .main {
+  flex: 1;
+  background: #fff;
+  color: #14212b;
+  font-weight: 600;
+}
+
+.panel footer .main:hover:enabled {
+  background: #dff1f1;
+}
+
+.panel footer .quiet {
+  background: transparent;
+}
+
+.wide:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ask {
+  flex: 1;
+}
+
+.panel footer .ask ~ .main {
+  flex: none;
+}

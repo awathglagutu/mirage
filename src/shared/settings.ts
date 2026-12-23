@@ -1,3 +1,4 @@
+import { clampScale } from './horizon'
 import type { Settings } from './types'
 
 export const defaultSettings: Settings = {
@@ -8,7 +9,8 @@ export const defaultSettings: Settings = {
   liveGlass: true,
   songsFrom: 'auto',
   fadeWhenIdle: true,
-  startWithWindows: false
+  startWithWindows: false,
+  horizonScale: 1
 }
 
 const number = (value: unknown, min: number, max: number, fallback: number): number =>
@@ -35,6 +37,7 @@ export function mergeSettings(old: Settings, patch: Partial<Settings>): Settings
     liveGlass: flag(s.liveGlass, old.liveGlass),
     songsFrom: oneOf(s.songsFrom, ['auto', 'left', 'right'], old.songsFrom),
     fadeWhenIdle: flag(s.fadeWhenIdle, old.fadeWhenIdle),
-    startWithWindows: flag(s.startWithWindows, old.startWithWindows)
+    startWithWindows: flag(s.startWithWindows, old.startWithWindows),
+    horizonScale: Number.isFinite(s.horizonScale) ? clampScale(s.horizonScale) : old.horizonScale
   }
 }

@@ -6,8 +6,10 @@ import {
   dockAt,
   GAP,
   growsUp,
+  hasRoom,
   playerBounds,
-  PLAYER_WINDOW
+  PLAYER_WINDOW,
+  songsBounds
 } from '@shared/geometry'
 
 const space = { above: 400, below: 460 }
@@ -62,6 +64,17 @@ describe('docking', () => {
     const narrow = { ...area, width: 800 }
     expect(corePosition(area, dock, true).x).toBeLessThan(corePosition(area, dock, false).x)
     expect(corePosition(narrow, dock, true)).toEqual(corePosition(narrow, dock, false))
+  })
+
+  it.each(['left', 'right'] as const)('never puts the songs over the player (%s)', (side) => {
+    for (const width of [1040, 1280, 1366, 1920, 3840]) {
+      const screen = { x: 0, y: 0, width, height: 720 }
+      expect(hasRoom(screen)).toBe(true)
+      const player = corePosition(screen, { displayId: 1, side, y: 0.5 }, true)
+      const songs = songsBounds(screen, side)
+      const apart = player.x >= songs.x + songs.width || player.x + CORE.width <= songs.x
+      expect(apart, `${width} pixels wide`).toBe(true)
+    }
   })
 
   it('opens upwards near the bottom of the screen', () => {
