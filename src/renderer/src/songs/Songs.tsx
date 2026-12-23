@@ -455,7 +455,7 @@ export function Songs(): ReactElement {
             side={side}
             open={shown}
             track={panel.menu}
-            onHorizon={() => {
+            onBigView={() => {
               const row = rows.find((r) => r.key === panel.row)
               setPanel(null)
               if (row?.kind !== 'song') return

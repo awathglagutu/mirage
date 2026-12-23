@@ -1,7 +1,9 @@
-import type { Rect } from './geometry'
+import type { Part } from './geometry'
 
 export type Side = 'left' | 'right'
 export type GroupBy = 'folder' | 'artist' | 'album'
+/** The two looks of the big view. */
+export type BigView = 'sliver' | 'horizon'
 
 /** Which part of a picture shows, and how close. `x` and `y` run from 0 to 1. */
 export interface Crop {
@@ -100,6 +102,8 @@ export interface Playback {
   repeat: boolean
   /** Songs marked "play next". */
   queue: string[]
+  /** What shuffle picked to come after those. Empty while shuffle is off. */
+  ahead: string[]
   /** The list the current song was picked from. */
   context: string[]
   contextKey: string
@@ -134,7 +138,8 @@ export interface Settings {
   songsFrom: 'auto' | Side
   fadeWhenIdle: boolean
   startWithWindows: boolean
-  /** Size of the big view, 1 being normal. */
+  bigView: BigView
+  /** Size of the big view, 1 being normal. Both looks share it. */
   horizonScale: number
 }
 
@@ -161,7 +166,7 @@ export interface Ui {
 }
 
 /**
- * The big view with the visualizer.
+ * The big view with the visualizer, whichever look it has.
  * - pulling: a card is being pulled, but has not let go yet
  * - back: it was not pulled far enough and springs back
  * - loose: it let go and grows, still under the pointer
@@ -202,8 +207,8 @@ export type Action =
   | { type: 'play'; id: string; context?: string[]; contextKey?: string }
   | { type: 'toggle' }
   | { type: 'pause' }
-  | { type: 'next' }
-  | { type: 'prev' }
+  | { type: 'next'; steps?: number }
+  | { type: 'prev'; steps?: number }
   | { type: 'ended' }
   | { type: 'shuffle' }
   | { type: 'repeat' }
@@ -255,8 +260,13 @@ export interface MirageApi {
   command(command: Command): void
   /** Tells the main process how far the song is, so it can carry on after a restart. */
   progress(seconds: number): void
-  /** Tells which parts of the player can be seen. The rest of its window lets the mouse through. */
-  parts(parts: Rect[]): void
+  /** Tells which parts of this window can be seen. The rest of it lets the mouse through. */
+  parts(parts: Part[]): void
+  /**
+   * Where the mouse is in this window, also over the empty parts, where the page
+   * can't feel it. Null once it is gone. Only the big view hears this.
+   */
+  onMouse(listener: (at: { x: number; y: number } | null) => void): () => void
   /** How loud each band is, many times a second. */
   sendSound(sound: Float32Array): void
   onSound(listener: (sound: Float32Array) => void): () => void

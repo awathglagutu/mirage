@@ -23,11 +23,11 @@ Windows may warn that the publisher is unknown, because the installer isn't sign
 | --------------------------------- | --------------------------------------------------------------------- |
 | Click the cover                   | The songs come in, or go away                                         |
 | `Ctrl` + `Alt` + `M`              | The same, from any app                                                |
-| Pull a card to the middle         | Opens Horizon, the big view with the visualizer                       |
+| Pull a card to the middle         | Opens the big view, with the visualizer                               |
 | Rest your mouse on the player     | It opens: seek, volume, shuffle, repeat, love                         |
 | Scroll on the player              | Volume                                                                |
 | Drag the player                   | It snaps to the closest edge, on any screen                           |
-| Press the arrow with a line       | The player tucks away until only a sliver shows                       |
+| Press the arrow with a line       | The player tucks away until only its edge shows                       |
 | Type while the songs are open     | Search by title, artist or album                                      |
 | Arrow keys, `Page Up`/`Page Down` | Move through the songs. `Enter` plays the selected one after a search |
 | The three dots on a song          | Open the studio, add it to a playlist, or show the file               |
@@ -36,28 +36,46 @@ Windows may warn that the publisher is unknown, because the installer isn't sign
 
 Media keys work, and so does the Mirage icon next to the clock.
 
-## Horizon
+## The big view
 
 Take a song card and pull it towards the middle of the screen. It holds on at first, then lets go,
-grows into a big piece of glass and plays. Let go early and it springs back.
+opens up and plays. Let go early and it springs back.
 
-The jacket stands in front, with its own light and its own reflection. Bass, voices and high notes
+It comes in two looks, Sliver and Horizon. You choose one under **Big view** in the settings, and you
+can switch while it is open. This works in both:
+
+| Do this                                   | What happens                                      |
+| ----------------------------------------- | ------------------------------------------------- |
+| Press the buttons, or drag the seek bar   | Love, shuffle, previous, play, next, repeat, seek |
+| `Space`                                   | Pause or play                                     |
+| `←` `→`                                   | 5 seconds back or ahead                           |
+| `↑` `↓`                                   | Volume                                            |
+| The list icon, top left                   | The songs come out, and the big view makes room   |
+| Drag it                                   | It goes where you put it                          |
+| Scroll on it                              | Larger or smaller                                 |
+| Drag or throw it to the edge, press `Esc` | It closes                                         |
+
+### Sliver
+
+Loose pieces of dark glass that float over your desktop, all cut at the same angle. There is no
+window around them: clicks right beside the pieces go to whatever is behind.
+
+The jacket is the visualizer: it is cut into seven slivers that slide with the music, and close into
+one clean picture when you pause. The thin covers beside it are the songs before and after this one.
+Point at one to see more of it, or press it to play it. With shuffle on, Mirage picks the next three
+songs ahead, so you can see those too.
+
+The buttons fold away when your mouse is somewhere else, and come back when it gets close. Scroll on
+the volume to change it, or press the speaker to mute.
+
+### Horizon
+
+One big piece of glass with a landscape in it. The jacket stands in front, with its own light and its own reflection. Bass, voices and high notes
 shape the hills beside it, move the water and light up the dust in the air. With each new song the
 old jacket goes under water and the next one comes up. When you pause, it turns to dusk.
 
-The buttons are glass drops on the water: they bend whatever is behind them.
-
-| Do this                                   | What happens                                        |
-| ----------------------------------------- | --------------------------------------------------- |
-| Press the buttons, or drag the bead       | Love, shuffle, previous, play, next, repeat, seek   |
-| Point at the speaker                      | It stretches into a volume slider. Click it to mute |
-| `Space`                                   | Pause or play                                       |
-| `←` `→`                                   | 5 seconds back or ahead                             |
-| `↑` `↓`                                   | Volume                                              |
-| The list icon, top left                   | The songs come out, and Horizon makes room for them |
-| Drag it                                   | It goes where you put it                            |
-| Scroll on it                              | Larger or smaller                                   |
-| Drag or throw it to the edge, press `Esc` | It turns back into a card and goes                  |
+The buttons are glass drops on the water: they bend whatever is behind them. Point at the speaker and
+it stretches into a volume slider. Click it to mute.
 
 ## The studio
 
@@ -104,8 +122,9 @@ src/
     player/     The small player, and the audio itself
     songs/      The song cards, search, playlists and settings
     studio/     The studio
-    horizon/    The big view and its landscape
-    common/     The glass, icons and shared styles
+    sliver/     The big view as loose pieces of glass
+    horizon/    The big view with the landscape. Its window shows either look
+    common/     The glass, icons, shared styles, and what both big views use
   shared/     Rules both sides use: playback, search, card positions. All tested
 tests/
 ```
@@ -116,6 +135,8 @@ and the songs can never disagree.
 Good places to start changing things:
 
 - How cards fade and curve: `src/shared/carousel.ts`
+- Where Sliver's pieces are, how they lean and how they open: `src/shared/sliver.ts`
+- How Sliver's glass looks: `src/renderer/src/sliver/shader.ts`. How it moves: `stage.ts` next to it
 - The landscape and the glass of its buttons: `src/renderer/src/horizon/shader.ts`
 - Where Horizon's buttons are: `src/renderer/src/horizon/Controls.tsx` and `horizon.css`
 - Which window gets a click: `src/main/clicks.ts`

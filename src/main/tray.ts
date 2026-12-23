@@ -48,7 +48,7 @@ export function createTray(actions: TrayActions): { refresh(state: AppState): vo
           { type: 'separator' },
           { label: ui.songsOpen ? 'Hide songs' : 'Show songs', click: actions.songs },
           {
-            label: horizon.phase === 'open' ? 'Close Horizon' : 'Show Horizon',
+            label: horizon.phase === 'open' ? 'Close the big view' : 'Show the big view',
             enabled: !!track,
             click: actions.horizon
           },

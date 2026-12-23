@@ -7,6 +7,15 @@ export interface Rect {
   height: number
 }
 
+/** Something that takes the mouse. */
+export interface Part extends Rect {
+  /**
+   * Its sides slant like a "/": this many pixels to the right for each one up.
+   * The corners this leaves empty, top left and bottom right, are not part of it.
+   */
+  lean?: number
+}
+
 /** The part of the player that is always there: cover, previous, play, next. */
 export const CORE = { width: 166, height: 52 }
 /** Full width once the title is showing, and the extra height of the controls. */

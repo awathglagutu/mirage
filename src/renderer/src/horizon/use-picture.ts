@@ -4,10 +4,10 @@ import { Listener } from '@shared/sound'
 import type { Track } from '@shared/types'
 import { useApp } from '../common/app-state'
 import { Backdrop, shade } from '../common/backdrop'
-import { sleeveOf, type Sleeve } from './jacket'
+import { sleeveOf, type Sleeve } from '../common/jacket'
+import type { SongClock } from '../common/song-clock'
 import { Lenses, spotOf } from './lenses'
 import { Scene } from './scene'
-import type { SongClock } from './song-clock'
 
 /** Screens can be faster than this. The picture doesn't get better from it, only warmer. */
 const FASTEST = 1 / 72

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactElement, type ReactNode } from 'react'
-import type { GroupBy, Settings as SettingsState, Side, Track } from '@shared/types'
+import type { BigView, GroupBy, Settings as SettingsState, Side, Track } from '@shared/types'
 import { useApp } from '../common/app-state'
 import { Icon } from '../common/icons'
 import { Behind } from './glass'
@@ -93,7 +93,7 @@ export function SongMenu(props: {
   open: boolean
   track: Track
   onStudio(): void
-  onHorizon(): void
+  onBigView(): void
   onClose(): void
 }): ReactElement {
   const { user } = useApp()
@@ -105,9 +105,9 @@ export function SongMenu(props: {
         <Icon name="brush" />
         Open in the studio
       </button>
-      <button type="button" className="wide" onClick={props.onHorizon}>
+      <button type="button" className="wide" onClick={props.onBigView}>
         <Icon name="sun" />
-        Open in Horizon
+        Open the big view
       </button>
       <h2>Playlists</h2>
       {user.playlists.length > 0 && (
@@ -226,6 +226,12 @@ export function SettingsPanel(props: { side: Side; open: boolean; onClose(): voi
         value={settings.songsFrom}
         options={{ left: 'Left', auto: 'Player side', right: 'Right' }}
         onChange={(songsFrom) => mirage.settings({ songsFrom })}
+      />
+      <Choice<BigView>
+        label="Big view"
+        value={settings.bigView}
+        options={{ sliver: 'Sliver', horizon: 'Horizon' }}
+        onChange={(bigView) => mirage.settings({ bigView })}
       />
 
       <h2 id="darkness">Glass darkness</h2>

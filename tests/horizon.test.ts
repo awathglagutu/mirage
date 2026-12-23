@@ -93,7 +93,7 @@ describe('moving with the music', () => {
   })
 })
 
-describe('pulling a card out', () => {
+describe.each(['sliver', 'horizon'] as const)('pulling a card out, with %s', (look) => {
   const area = { x: 0, y: 0, width: 1920, height: 1040 }
 
   it('holds on harder the further it is pulled', () => {
@@ -105,37 +105,37 @@ describe('pulling a card out', () => {
   })
 
   it('stays where it is put, but always on the screen', () => {
-    expect(letGoAt(area, { x: 900, y: 500 }, 0, 1)).toEqual({ x: 900, y: 500 })
-    const corner = keepInside(area, { x: 1700, y: 5000 }, 1)
-    expect(corner.x + paneSize(1).width / 2).toBeLessThanOrEqual(1920)
-    expect(corner.y + paneSize(1).height / 2).toBeLessThanOrEqual(1040)
+    expect(letGoAt(area, { x: 900, y: 500 }, 0, 1, look)).toEqual({ x: 900, y: 500 })
+    const corner = keepInside(area, { x: 1700, y: 5000 }, 1, look)
+    expect(corner.x + paneSize(1, look).width / 2).toBeLessThanOrEqual(1920)
+    expect(corner.y + paneSize(1, look).height / 2).toBeLessThanOrEqual(1040)
   })
 
   it('closes at an edge, or when thrown there', () => {
-    expect(letGoAt(area, { x: 60, y: 500 }, 0, 1)).toBe('left')
-    expect(letGoAt(area, { x: 1880, y: 500 }, 0, 1)).toBe('right')
-    expect(letGoAt(area, { x: 1200, y: 500 }, 2600, 1)).toBe('right')
+    expect(letGoAt(area, { x: 60, y: 500 }, 0, 1, look)).toBe('left')
+    expect(letGoAt(area, { x: 1880, y: 500 }, 0, 1, look)).toBe('right')
+    expect(letGoAt(area, { x: 1200, y: 500 }, 2600, 1, look)).toBe('right')
     // Fast, but far away from the edge: just put it down.
-    expect(letGoAt(area, { x: 500, y: 500 }, 1800, 1)).toMatchObject({ x: 500 })
+    expect(letGoAt(area, { x: 500, y: 500 }, 1800, 1, look)).toMatchObject({ x: 500 })
   })
 
   it('works on a screen left of the main one', () => {
     const left = { x: -1920, y: 0, width: 1920, height: 1040 }
-    expect(letGoAt(left, { x: -960, y: 500 }, 0, 1)).toEqual({ x: -960, y: 500 })
-    expect(letGoAt(left, { x: -1900, y: 500 }, 0, 1)).toBe('left')
+    expect(letGoAt(left, { x: -960, y: 500 }, 0, 1, look)).toEqual({ x: -960, y: 500 })
+    expect(letGoAt(left, { x: -1900, y: 500 }, 0, 1, look)).toBe('left')
   })
 
   it('fits small screens', () => {
     const small = { x: 0, y: 0, width: 1024, height: 560 }
-    const scale = fitScale(small, 1.3)
-    expect(paneSize(scale).height).toBeLessThan(560)
-    expect(fitScale(area, 1)).toBe(1)
+    const scale = fitScale(small, 1.3, look)
+    expect(paneSize(scale, look).height).toBeLessThan(560)
+    expect(fitScale(area, 1, look)).toBe(1)
     expect(clampScale(99)).toBeLessThan(2)
   })
 
   it('knows where the glass is in its window, at any size', () => {
     for (const scale of [0.65, 1, 1.3]) {
-      const pane = paneInWindow(scale)
+      const pane = paneInWindow(scale, look)
       expect(Math.abs(2 * pane.x + pane.width - HORIZON_WINDOW.width)).toBeLessThanOrEqual(2)
       expect(Math.abs(2 * pane.y + pane.height - HORIZON_WINDOW.height)).toBeLessThanOrEqual(2)
       expect(pane.x).toBeGreaterThan(60)

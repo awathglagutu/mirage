@@ -11,7 +11,7 @@ import {
   shell as system
 } from 'electron'
 import { songs as countSongs } from '@shared/format'
-import type { Rect } from '@shared/geometry'
+import type { Part } from '@shared/geometry'
 import { applyEdit, picturesIn } from '@shared/looks'
 import { emptyPlayback, prunePlayback, reducePlayback, renamePlayback } from '@shared/playback'
 import { defaultSettings, mergeSettings } from '@shared/settings'
@@ -294,8 +294,9 @@ function start(): void {
     seconds = value
     save()
   })
-  ipcMain.on('parts', (event, parts: Rect[]) => {
+  ipcMain.on('parts', (event, parts: Part[]) => {
     if (event.sender === shell.player.webContents) shell.setPlayerParts(parts)
+    else if (event.sender === horizon.window?.webContents) horizon.setParts(parts)
   })
   ipcMain.on('hold', (event, on: boolean) => {
     const window = BrowserWindow.fromWebContents(event.sender)

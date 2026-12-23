@@ -1,5 +1,5 @@
 import { screen, type BrowserWindow, type Display } from 'electron'
-import { besideSongs, type Rect } from '@shared/geometry'
+import { besideSongs, type Part, type Rect } from '@shared/geometry'
 import {
   fitScale,
   horizonBounds,
@@ -12,7 +12,7 @@ import {
   stretch,
   type Point
 } from '@shared/horizon'
-import type { HorizonView, Pull, Settings, Side } from '@shared/types'
+import type { BigView, HorizonView, Pull, Settings, Side } from '@shared/types'
 import type { Clicks } from './clicks'
 import { createWindow } from './window'
 
@@ -36,7 +36,10 @@ interface Options {
 }
 
 /**
- * The big view. Pulling a card really moves this window: it lies exactly over
+ * The big view, in either look. Where it goes and how it gets there is the same
+ * for both. They only differ in their size, and in what takes the mouse.
+ *
+ * Pulling a card really moves this window: it lies exactly over
  * the card with a copy of it inside, and grows once the card lets go.
  */
 export class Horizon {
@@ -44,6 +47,8 @@ export class Horizon {
   view: HorizonView = { phase: 'hidden', trackId: null, side: 'right', displayId: 0 }
 
   private settings: Settings
+  /** The pieces of Sliver. Its page says so itself whenever they change. */
+  private parts: readonly Part[] = []
   private ready = false
   private pull: Pull | null = null
   private at: Point = { x: 0, y: 0 }
@@ -74,8 +79,15 @@ export class Horizon {
     this.window = createWindow('horizon', horizonBounds({ x: 0, y: 0 }), true)
     this.protect()
     // Only the glass takes the mouse, not its glow. A card on its way takes nothing at all.
-    this.options.clicks.watch(this.window, () =>
-      this.view.phase === 'open' ? [paneInWindow(this.scale)] : []
+    this.options.clicks.watch(
+      this.window,
+      () => {
+        if (this.view.phase !== 'open') return []
+        return this.look === 'sliver' ? this.parts : [paneInWindow(this.scale, 'horizon')]
+      },
+      (at) => {
+        if (this.look === 'sliver') this.window?.webContents.send('mouse', at)
+      }
     )
     // Windows puts it in front of the player each time it is clicked.
     this.window.on('focus', () => this.options.stack())
@@ -87,7 +99,9 @@ export class Horizon {
   }
 
   applySettings(settings: Settings): void {
-    const resized = settings.horizonScale !== this.settings.horizonScale
+    const resized =
+      settings.horizonScale !== this.settings.horizonScale ||
+      settings.bigView !== this.settings.bigView
     this.settings = settings
     this.protect()
     if (resized) this.stayOnScreen()
@@ -95,7 +109,11 @@ export class Horizon {
 
   /** Size of the glass on the screen it is on. */
   get scale(): number {
-    return fitScale(this.display().workArea, this.settings.horizonScale)
+    return fitScale(this.display().workArea, this.settings.horizonScale, this.look)
+  }
+
+  setParts(parts: readonly Part[]): void {
+    this.parts = parts
   }
 
   /** The songs came out, or went back in: move out of their way, or back. */
@@ -155,7 +173,7 @@ export class Horizon {
       if (pull) this.options.play(pull)
       this.update({ phase: 'open' })
       this.home = middle
-      this.goal = keepInside(this.room(display), this.home, this.scale)
+      this.goal = keepInside(this.room(display), this.home, this.scale, this.look)
       this.run()
       window.focus()
       this.options.stack()
@@ -216,14 +234,15 @@ export class Horizon {
     const pulledOut = this.view.phase === 'loose'
     const at = pulledOut ? this.at : this.goal
     const display = this.displayAt(at)
-    const spot = letGoAt(display.workArea, at, this.speed, this.scale)
+    const spot = letGoAt(display.workArea, at, this.speed, this.scale, this.look)
     if (typeof spot === 'string' && !pulledOut) {
       this.close(spot)
       return
     }
-    this.home = typeof spot === 'string' ? keepInside(display.workArea, at, this.scale) : spot
+    this.home =
+      typeof spot === 'string' ? keepInside(display.workArea, at, this.scale, this.look) : spot
     this.update({ phase: 'open', displayId: display.id })
-    this.goal = keepInside(this.room(display), this.home, this.scale)
+    this.goal = keepInside(this.room(display), this.home, this.scale, this.look)
     if (!this.window) return
     if (pulledOut) {
       this.window.focus()
@@ -304,7 +323,7 @@ export class Horizon {
 
   private stayOnScreen(): void {
     if (this.view.phase !== 'open') return
-    this.goal = keepInside(this.room(this.display()), this.home, this.scale)
+    this.goal = keepInside(this.room(this.display()), this.home, this.scale, this.look)
     this.options.changed()
     this.run()
   }
@@ -328,7 +347,12 @@ export class Horizon {
   private room(display: Display): Rect {
     const { songs } = this
     if (songs?.displayId !== display.id) return display.workArea
-    return besideSongs(display.workArea, songs.side, paneSize(this.scale).width + 2 * MARGIN)
+    const { width } = paneSize(this.scale, this.look)
+    return besideSongs(display.workArea, songs.side, width + 2 * MARGIN)
+  }
+
+  private get look(): BigView {
+    return this.settings.bigView
   }
 
   private displayAt(point: Point): Display {

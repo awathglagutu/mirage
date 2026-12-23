@@ -1,14 +1,13 @@
-import { useEffect, useState, type CSSProperties, type ReactElement, type WheelEvent } from 'react'
+import { useState, type CSSProperties, type ReactElement, type WheelEvent } from 'react'
 import { CARD_H } from '@shared/carousel'
-import { clampScale, fitScale, HORIZON_WINDOW, PANE, paneSize } from '@shared/horizon'
-import type { Track } from '@shared/types'
+import { clampScale, fitScale, HORIZON_WINDOW, PANES, paneSize } from '@shared/horizon'
 import { useApp, useTrackMap, useTracks } from '../common/app-state'
-import { stripOf } from '../common/cover'
+import { Face, useKeys } from '../common/big-view'
 import { Icon } from '../common/icons'
+import { SongClock } from '../common/song-clock'
 import { useGrab } from '../common/use-grab'
-import { ART, artBox, CARD_W } from '../songs/Card'
+import { CARD_W } from '../songs/Card'
 import { Controls, Drop } from './Controls'
-import { SongClock } from './song-clock'
 import { usePicture } from './use-picture'
 
 const { mirage } = window
@@ -16,7 +15,6 @@ const { mirage } = window
 const DETAIL = 4
 /** Pixels on each side of the jacket, enough for the largest size on a sharp screen. */
 const JACKET = 512
-const SKIP = 5
 
 export function Horizon(): ReactElement {
   const { playback, settings, horizon, ui } = useApp()
@@ -30,8 +28,8 @@ export function Horizon(): ReactElement {
   const track = big || phase === 'closing' ? (playing ?? pulled) : (pulled ?? playing)
 
   const area = { x: 0, y: 0, width: screen.availWidth, height: screen.availHeight }
-  const scale = fitScale(area, settings.horizonScale)
-  const pane = paneSize(scale)
+  const scale = fitScale(area, settings.horizonScale, 'horizon')
+  const pane = paneSize(scale, 'horizon')
 
   const [time] = useState(() => new SongClock())
   const picture = usePicture({
@@ -100,7 +98,7 @@ export function Horizon(): ReactElement {
           className="front"
           data-plain={picture.plain || undefined}
           data-paused={!playback.playing || undefined}
-          style={PANE}
+          style={PANES.horizon}
           inert={!big}
         >
           <div className="sky">
@@ -130,55 +128,4 @@ export function Horizon(): ReactElement {
       </div>
     </div>
   )
-}
-
-/** The card as it was in the list. It is what gets pulled, and what the glass turns back into. */
-function Face({ track, side }: { track: Track; side: 'left' | 'right' }): ReactElement {
-  const right = side === 'right'
-  return (
-    <div className="face card" data-fill={track.fill || undefined}>
-      <div
-        className="art"
-        data-side={side}
-        style={{ [side]: 0, width: track.fill ? CARD_W : ART[side] }}
-      >
-        <span style={{ background: stripOf(track, artBox(track, side)) }} />
-      </div>
-      {track.fill && <div className="veil" data-side={side} />}
-      <div className="face-text" style={right ? { left: 20 } : { right: 16, width: 218 }}>
-        <div className="cut name">{track.title}</div>
-        <div className="cut detail">{track.artist}</div>
-      </div>
-    </div>
-  )
-}
-
-function useKeys(time: SongClock, playing: boolean): void {
-  const { settings } = useApp()
-  const { volume } = settings
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      const target = e.target as Element
-      const skip = (by: number): void => {
-        const to = Math.max(0, time.seconds(playing) + by)
-        time.jump(to)
-        mirage.control({ type: 'seek', to })
-      }
-      const louder = (by: number): void =>
-        mirage.settings({ volume: Math.max(0, Math.min(100, volume + by)) })
-      // Someone who walks through the buttons with Tab presses them with the space bar.
-      if (e.key === ' ' && target.matches('button:focus-visible')) return
-      if (e.key === 'Escape') mirage.command({ type: 'horizon:close' })
-      else if (e.key === ' ') mirage.dispatch({ type: 'toggle' })
-      else if (target.matches('input:focus-visible')) return
-      else if (e.key === 'ArrowLeft') skip(-SKIP)
-      else if (e.key === 'ArrowRight') skip(SKIP)
-      else if (e.key === 'ArrowUp') louder(4)
-      else if (e.key === 'ArrowDown') louder(-4)
-      else return
-      e.preventDefault()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [time, playing, volume])
 }
