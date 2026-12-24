@@ -7,6 +7,7 @@
     width 0.34s var(--ease),
     height 0.34s var(--ease),
     translate 0.34s var(--ease),
+    scale 0.34s var(--ease),
     opacity 0.5s,
     visibility 0.34s;
 }
@@ -34,6 +35,13 @@
 
 .pill.tucked[data-side='left'] {
   translate: -190px 0;
+}
+
+.pill.away {
+  visibility: hidden;
+  opacity: 0;
+  scale: 0.94;
+  transition-duration: 0.22s;
 }
 
 .pill > .tint {
@@ -165,6 +173,22 @@
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+/* Takes the mouse for the slider inside it. */
+.slides {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.slides[data-off] {
+  cursor: inherit;
+}
+
+.slides > .slider {
+  pointer-events: none;
 }
 
 .speaker {

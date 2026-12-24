@@ -253,6 +253,17 @@
   pointer-events: auto;
 }
 
+/* The gaps belong to the buttons beside them. A press in there would do nothing. */
+.actions .icon {
+  position: relative;
+}
+
+.actions .icon::after {
+  position: absolute;
+  inset: -3px;
+  content: '';
+}
+
 .icon.solid {
   background: rgb(12 18 26 / 0.62);
 }

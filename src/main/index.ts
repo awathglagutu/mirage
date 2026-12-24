@@ -39,6 +39,8 @@ import { Shell } from './shell'
 import { createTray } from './tray'
 
 const SONGS_SHORTCUT = 'Control+Alt+M'
+/** The cards are in place after this long, and nothing else moves. */
+const QUIET_MS = 900
 
 interface Saved {
   settings: Settings
@@ -149,9 +151,19 @@ function start(): void {
     for (const window of [shell.player, shell.songs, horizon.window]) {
       if (window && !window.isDestroyed()) window.webContents.send('state', patch)
     }
-    // Pulling a card out has to work at once, so get ready as soon as there are cards.
-    if (patch.ui?.songsOpen) horizon.prepare()
+    // Too early to have loaded the big view. Not now, or the cards stutter on their way in.
+    if (patch.ui?.songsOpen && !horizon.window) prepareLater()
     tray.refresh(state())
+  }
+
+  /**
+   * Pulling a card out has to work at once, so the big view is loaded ahead of
+   * time. That stops everything for a moment, so it waits until nothing moves.
+   */
+  let preparing: NodeJS.Timeout | undefined
+  function prepareLater(): void {
+    clearTimeout(preparing)
+    preparing = setTimeout(() => horizon.prepare(), QUIET_MS)
   }
 
   function announce(title: string, detail: string): void {
@@ -216,10 +228,10 @@ function start(): void {
     horizon.show(pull ?? null, display ?? screen.getPrimaryDisplay())
   }
 
-  async function command(c: Command): Promise<void> {
+  async function command(c: Command, byPlayer: boolean): Promise<void> {
     switch (c.type) {
       case 'songs':
-        if (c.open === undefined) shell.toggleSongs()
+        if (c.open === undefined) shell.toggleSongs(byPlayer)
         else shell.openSongs(c.open)
         break
       case 'tuck':
@@ -289,7 +301,9 @@ function start(): void {
     // Folders only change through the folder dialog.
     change({ ...patch, folders: settings.folders })
   })
-  ipcMain.on('command', (_, c: Command) => void command(c))
+  ipcMain.on('command', (event, c: Command) => {
+    void command(c, event.sender === shell.player.webContents)
+  })
   ipcMain.on('progress', (_, value: number) => {
     seconds = value
     save()
@@ -318,6 +332,7 @@ function start(): void {
   )
 
   serveMedia(library, pictures)
+  prepareLater()
   tray.refresh(state())
 
   if (globalShortcut.register(SONGS_SHORTCUT, () => shell.toggleSongs())) {

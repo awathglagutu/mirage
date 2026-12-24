@@ -89,6 +89,13 @@ export class Horizon {
         if (this.look === 'sliver') this.window?.webContents.send('mouse', at)
       }
     )
+    // The player hides while this is open, so it must never stay open without a picture.
+    this.window.webContents.once('render-process-gone', () => {
+      this.window?.destroy()
+      this.window = null
+      this.ready = false
+      this.hide()
+    })
     // Windows puts it in front of the player each time it is clicked.
     this.window.on('focus', () => this.options.stack())
     this.window.once('ready-to-show', () => {
@@ -141,8 +148,8 @@ export class Horizon {
   /** The button was let go while a card was being pulled. */
   release(): void {
     if (this.view.phase === 'loose') this.land()
-    else if (this.view.phase === 'pulling') {
-      this.goal = { x: this.pull!.x, y: this.pull!.y }
+    else if (this.view.phase === 'pulling' && this.pull) {
+      this.goal = { x: this.pull.x, y: this.pull.y }
       this.update({ phase: 'back' })
     } else if (this.view.phase === 'hidden') this.stop()
   }
@@ -150,12 +157,23 @@ export class Horizon {
   /** Opens it without pulling: from the menu, the tray or the keyboard. */
   show(pull: Pull | null, display: Display): void {
     const { window } = this
-    if (!window || this.view.phase !== 'hidden') return
+    const { phase } = this.view
+    if (!window || phase === 'pulling' || phase === 'loose') return
     if (!this.ready) {
       this.waiting = () => this.show(pull, display)
       return
     }
     this.stop()
+    if (phase === 'open' || phase === 'closing') {
+      // Not gone yet, so it turns around where it is.
+      this.grow(window, pull, this.home, this.display())
+      return
+    }
+    if (phase === 'back') {
+      this.hide()
+      this.timer = setTimeout(() => this.show(pull, display), EMPTY_MS)
+      return
+    }
     const area = display.workArea
     const middle = { x: area.x + area.width / 2, y: area.y + area.height * 0.45 }
     this.at = pull ? { x: pull.x, y: pull.y } : middle
@@ -169,19 +187,12 @@ export class Horizon {
       displayId: display.id
     })
     // One moment as a card, so there is something to grow out of.
-    this.timer = setTimeout(() => {
-      if (pull) this.options.play(pull)
-      this.update({ phase: 'open' })
-      this.home = middle
-      this.goal = keepInside(this.room(display), this.home, this.scale, this.look)
-      this.run()
-      window.focus()
-      this.options.stack()
-      this.options.landed()
-    }, 80)
+    this.timer = setTimeout(() => this.grow(window, pull, middle, display), 80)
   }
 
   close(side?: Side): void {
+    // Shown a moment ago, and still a card.
+    if (this.view.phase === 'pulling' && !this.pull) return this.hide()
     if (this.view.phase !== 'open' && this.view.phase !== 'loose') return
     const { workArea } = this.display()
     const to = side ?? (this.at.x < workArea.x + workArea.width / 2 ? 'left' : 'right')
@@ -209,6 +220,17 @@ export class Horizon {
     this.goal = { x: pointer.x + this.grip.x, y: pointer.y + this.grip.y }
     this.grip = null
     this.land()
+  }
+
+  private grow(window: BrowserWindow, pull: Pull | null, home: Point, display: Display): void {
+    if (pull) this.options.play(pull)
+    this.update({ phase: 'open' })
+    this.home = home
+    this.goal = keepInside(this.room(display), this.home, this.scale, this.look)
+    this.run()
+    window.focus()
+    this.options.stack()
+    this.options.landed()
   }
 
   private overlay(window: BrowserWindow, pull: Pull): void {

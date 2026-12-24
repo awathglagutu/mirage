@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { connect, useApp } from '../common/app-state'
 import '../common/base.css'
+import { steadyClicks } from '../common/steady-clicks'
 import '../songs/songs.css'
 import '../common/big-view.css'
 import { Sliver } from '../sliver/Sliver'
@@ -15,5 +16,6 @@ function BigView(): ReactElement {
   return settings.bigView === 'horizon' ? <Horizon /> : <Sliver />
 }
 
+steadyClicks()
 await connect()
 createRoot(document.getElementById('root')!).render(<BigView />)

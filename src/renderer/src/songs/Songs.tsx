@@ -59,7 +59,7 @@ export function Songs(): ReactElement {
   const search = useRef<HTMLInputElement>(null)
   const wheel = useRef(0)
 
-  const strip = useStrip(ui.songsOpen, settings.liveGlass, ui.displayId, settings.darkness)
+  const strip = useStrip(ui.songsOpen, settings.liveGlass, ui.displayId, side, settings.darkness)
   const groups = useMemo(
     () => buildGroups(tracks, user, settings.groupBy),
     [tracks, user, settings.groupBy]

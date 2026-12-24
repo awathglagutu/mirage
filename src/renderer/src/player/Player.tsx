@@ -18,6 +18,7 @@ import { Heart, Icon } from '../common/icons'
 import { useGrab } from '../common/use-grab'
 import { useVolume } from '../common/use-volume'
 import { useAudio } from './use-audio'
+import { Slider } from './Slider'
 import { useSoundFeed } from './use-sound-feed'
 
 const { mirage } = window
@@ -27,6 +28,8 @@ const RING = 2 * Math.PI * 17.5
 const DETAIL = 4
 /** What is left of the player when it is tucked away. The same size is in player.css. */
 const SLIVER = { width: 32, height: 84 }
+/** The pointer went far enough to mean moving the player, not a click. */
+const far = (dx: number, dy: number): boolean => Math.hypot(dx, dy) >= 6
 
 interface Message {
   title: string
@@ -51,7 +54,7 @@ export function Player({ resume }: { resume: number }): ReactElement {
   )
   const audio = useAudio(playback, track, volume, resume, problem)
 
-  // Horizon shows what this window plays, and its buttons end up here.
+  // The big view shows what this window plays, and its buttons end up here.
   const watched = horizon.phase !== 'hidden'
   const { seek, previous } = audio
   useSoundFeed(audio.element, playback.playing && watched)
@@ -72,17 +75,22 @@ export function Player({ resume }: { resume: number }): ReactElement {
   }, [playback.startId, announced, track, say])
   useEffect(() => mirage.onAnnounce(say), [say])
 
-  const full = hover && !dragging && !ui.tucked
-  const wide = full || (message !== null && !dragging)
-  const idle = useIdle(settings.fadeWhenIdle && !full && !wide && !dragging && !ui.songsOpen)
+  // The big view has all the same buttons, so one of the two is enough. This window stays, unseen:
+  // the music plays in here.
+  const away = horizon.phase === 'loose' || horizon.phase === 'open'
+  const full = hover && !dragging && !ui.tucked && !away
+  const wide = full || (message !== null && !dragging && !away)
+  const idle = useIdle(
+    settings.fadeWhenIdle && !full && !wide && !dragging && !ui.songsOpen && !away
+  )
 
-  const { behind, pill } = useGlass(settings.liveGlass, settings.darkness, dragging)
-  useParts(ui.tucked, ui.side, ui.growUp, wide, full)
+  const { behind, pill } = useGlass(settings.liveGlass && !away, settings.darkness, dragging)
+  useParts(away, ui.tucked, ui.side, ui.growUp, wide, full)
   const hoverEvents = useHover(setHover)
   // Dragging starts anywhere on the player. The main process moves the window.
   const drag = useGrab({
-    allows: (target) => !target.closest('input'),
-    far: (dx, dy) => Math.hypot(dx, dy) >= 6,
+    allows: () => true,
+    far,
     start: () => {
       setDragging(true)
       setHover(false)
@@ -120,7 +128,13 @@ export function Player({ resume }: { resume: number }): ReactElement {
         ref={pill}
         role="group"
         aria-label="Mirage player"
-        className={['pill glass', dragging && 'dragging', idle && 'idle', ui.tucked && 'tucked']
+        className={[
+          'pill glass',
+          dragging && 'dragging',
+          idle && 'idle',
+          ui.tucked && 'tucked',
+          away && 'away'
+        ]
           .filter(Boolean)
           .join(' ')}
         data-side={across}
@@ -214,18 +228,13 @@ export function Player({ resume }: { resume: number }): ReactElement {
         >
           <div className="seek">
             <span>{clock(audio.time)}</span>
-            <input
-              className="slider"
-              type="range"
-              aria-label="Position in the song"
-              min={0}
+            <Slider
+              label="Position in the song"
               max={Math.max(1, Math.floor(audio.length))}
               value={Math.floor(audio.time)}
               disabled={!track}
-              style={
-                { '--value': `${(audio.time / Math.max(1, audio.length)) * 100}%` } as CSSProperties
-              }
-              onChange={(e) => audio.seek(Number(e.target.value))}
+              far={far}
+              onChange={audio.seek}
             />
             <span>{clock(audio.length)}</span>
           </div>
@@ -263,16 +272,7 @@ export function Player({ resume }: { resume: number }): ReactElement {
             <span className="speaker">
               <Icon name={volume ? 'volume' : 'muted'} />
             </span>
-            <input
-              className="slider"
-              type="range"
-              aria-label="Volume"
-              min={0}
-              max={100}
-              value={volume}
-              style={{ '--value': `${volume}%` } as CSSProperties}
-              onChange={(e) => changeVolume(Number(e.target.value))}
-            />
+            <Slider label="Volume" max={100} value={volume} far={far} onChange={changeVolume} />
             <button
               type="button"
               className="icon tuck"
@@ -287,7 +287,7 @@ export function Player({ resume }: { resume: number }): ReactElement {
         <div className="edge" />
       </div>
 
-      {ui.tucked && (
+      {ui.tucked && !away && (
         <button
           type="button"
           className="sliver"
@@ -316,8 +316,19 @@ function useMessage(): [Message | null, (message: Message) => void] {
 }
 
 /** Tells the main process where in its window the player is, whenever that changes. */
-function useParts(tucked: boolean, side: Side, up: boolean, wide: boolean, full: boolean): void {
+function useParts(
+  away: boolean,
+  tucked: boolean,
+  side: Side,
+  up: boolean,
+  wide: boolean,
+  full: boolean
+): void {
   useEffect(() => {
+    if (away) {
+      mirage.parts([])
+      return
+    }
     const at = (inset: number, width: number): { x: number; width: number } => ({
       x: side === 'right' ? PLAYER_WINDOW.width - inset - width : inset,
       width
@@ -332,7 +343,7 @@ function useParts(tucked: boolean, side: Side, up: boolean, wide: boolean, full:
             height
           }
     ])
-  }, [tucked, side, up, wide, full])
+  }, [away, tucked, side, up, wide, full])
 }
 
 /** True after a few quiet seconds. */

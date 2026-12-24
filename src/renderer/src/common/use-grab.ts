@@ -1,4 +1,5 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { isClick } from '@shared/press'
 
 export interface Grip {
   x: number
@@ -40,12 +41,16 @@ export function useGrab(options: Options): GrabEvents {
       if (down.button !== 0 || !latest.current.allows(down.target as Element)) return
       const element = down.currentTarget
       const from = { x: down.screenX, y: down.screenY }
+      const onButton = (down.target as Element).closest('button') !== null
       let moving = false
 
       const move = (e: PointerEvent): void => {
+        const dx = e.screenX - from.x
+        const dy = e.screenY - from.y
         // The button came up somewhere else. The pointer is only passing by.
         if (!(e.buttons & 1)) stop()
-        else if (!moving && latest.current.far(e.screenX - from.x, e.screenY - from.y)) {
+        // Most presses on a button are meant for it, also when the hand isn't quite still.
+        else if (!moving && !(onButton && isClick(dx, dy)) && latest.current.far(dx, dy)) {
           moving = true
           // Keeps everything else from reacting to the pointer until it is put down.
           element.setPointerCapture(e.pointerId)

@@ -26,7 +26,8 @@ Windows may warn that the publisher is unknown, because the installer isn't sign
 | Pull a card to the middle         | Opens the big view, with the visualizer                               |
 | Rest your mouse on the player     | It opens: seek, volume, shuffle, repeat, love                         |
 | Scroll on the player              | Volume                                                                |
-| Drag the player                   | It snaps to the closest edge, on any screen                           |
+| Drag the player, from any part    | It snaps to the closest edge, on any screen                           |
+| Slide a knob, or click its line   | Seek or volume. Dragging from the line moves the player instead       |
 | Press the arrow with a line       | The player tucks away until only its edge shows                       |
 | Type while the songs are open     | Search by title, artist or album                                      |
 | Arrow keys, `Page Up`/`Page Down` | Move through the songs. `Enter` plays the selected one after a search |
@@ -39,7 +40,8 @@ Media keys work, and so does the Mirage icon next to the clock.
 ## The big view
 
 Take a song card and pull it towards the middle of the screen. It holds on at first, then lets go,
-opens up and plays. Let go early and it springs back.
+opens up and plays. Let go early and it springs back. The small player hides while the big view is
+open, and comes back when you close it.
 
 It comes in two looks, Sliver and Horizon. You choose one under **Big view** in the settings, and you
 can switch while it is open. This works in both:
@@ -140,6 +142,9 @@ Good places to start changing things:
 - The landscape and the glass of its buttons: `src/renderer/src/horizon/shader.ts`
 - Where Horizon's buttons are: `src/renderer/src/horizon/Controls.tsx` and `horizon.css`
 - Which window gets a click: `src/main/clicks.ts`
+- When a press on the player slides a knob, and when it drags: `src/shared/slide.ts`
+- When a press on a button is a click, even if the hand or the button moves:
+  `src/shared/press.ts` and `src/renderer/src/common/steady-clicks.ts`
 - How sound becomes movement: `src/shared/sound.ts`
 - Drawn jackets and their colours: `src/shared/art.ts`
 - Sizes and snapping: `src/shared/geometry.ts`
