@@ -37,6 +37,7 @@ import { registerScheme, serveMedia } from './media'
 import { Pictures } from './pictures'
 import { recover } from './recover'
 import { Shell } from './shell'
+import { checkStartUp, startWithWindows } from './start-up'
 import { createTray } from './tray'
 
 const SONGS_SHORTCUT = 'Control+Alt+M'
@@ -69,6 +70,7 @@ function start(): void {
     defaultSettings,
     saved.settings ?? { folders: [app.getPath('music')] }
   )
+  settings = { ...settings, startWithWindows: checkStartUp(settings.startWithWindows) }
   let user: UserData = { ...emptyUser, ...saved.user }
   let playback: Playback = { ...emptyPlayback, ...saved.playback, playing: false }
   let seconds = saved.seconds ?? 0
@@ -204,9 +206,7 @@ function start(): void {
     settings = mergeSettings(settings, patch)
     shell.applySettings(settings)
     horizon.applySettings(settings)
-    if (app.isPackaged && patch.startWithWindows !== undefined) {
-      app.setLoginItemSettings({ openAtLogin: settings.startWithWindows })
-    }
+    if (patch.startWithWindows !== undefined) startWithWindows(settings.startWithWindows)
     send({ settings })
     save()
   }

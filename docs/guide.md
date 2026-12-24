@@ -86,7 +86,8 @@ Mirage recognises a song by its sound, so you can move or rename the file and ke
 - Mirage only reads your music. It never changes, moves or deletes a file.
 - Your settings, playlists and studio work are in `%APPDATA%\Mirage`. The pictures you add are copied
   into the `jackets` folder there.
-- **Start with Windows** only works in a version that was installed with the installer, not with the
-  desktop icon or `npm run dev`.
-- If you move the project folder, run `npm run shortcut` again to fix the desktop icon.
+- **Start with Windows** starts Mirage the same way as the desktop icon. In Windows' own list of
+  startup apps it is called Electron. Turn it off before you delete the project folder.
+- If you move the project folder, run `npm run shortcut` again to fix the desktop icon, and open
+  Mirage once. That also fixes **Start with Windows**.
 - Games in exclusive fullscreen mode can still cover the player. Borderless mode works.
