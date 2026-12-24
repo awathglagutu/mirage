@@ -47,7 +47,8 @@ and the songs can never disagree. It also means that a page that crashes can sim
 - When a press on a button is a click, even if the hand or the button moves:
   `src/shared/press.ts` and `src/renderer/src/common/steady-clicks.ts`
 - What happens when a page crashes: `src/main/recover.ts`
-- What the desktop icon does: `scripts/launch.mjs`
+- What the desktop icon does: `scripts/launch.mjs`. Starting with Windows does the same, see
+  `src/main/start-up.ts`
 - How sound becomes movement: `src/shared/sound.ts`
 - Drawn jackets and their colours: `src/shared/art.ts`
 - Sizes and snapping: `src/shared/geometry.ts`
