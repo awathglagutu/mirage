@@ -1,0 +1,212 @@
+@import '@fontsource-variable/saira';
+
+/*
+ * Nearly nothing here can be seen: the glass is drawn in one picture, by scene.ts.
+ * stage.ts lays these elements over it and cuts them to the same shape.
+ */
+.sliver {
+  position: relative;
+  height: 100%;
+  overflow: clip;
+  font-family:
+    'Saira Variable', 'Segoe UI Variable Text', 'Segoe UI', 'Yu Gothic UI', system-ui, sans-serif;
+}
+
+.sliver[data-phase='hidden'] {
+  visibility: hidden;
+}
+
+/* The card lies still over the one in the list, until a cut goes through it. */
+.sliver-card {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 18px;
+  font-family: 'Figtree Variable', 'Segoe UI', system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.sliver-card > .behind {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.sliver-card > .tint {
+  --mix: 42%;
+}
+
+.sliver:is([data-phase='loose'], [data-phase='open'], [data-phase='closing']) .sliver-card {
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.sliver-glass,
+.sliver-pieces {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sliver:not([data-phase='loose'], [data-phase='open'], [data-phase='closing'])
+  :is(.sliver-glass, .sliver-pieces) {
+  opacity: 0;
+}
+
+.sliver[data-phase='closing'] :is(.sliver-glass, .sliver-pieces) {
+  opacity: 0;
+  transition: opacity 0.16s 0.32s;
+}
+
+.sliver-cut {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* The outline would be cut off with the corners. The glass lights up along its edge instead. */
+.sliver-pieces :focus-visible {
+  outline: none;
+}
+
+[data-piece='title'],
+[data-piece='jacket'] {
+  cursor: grab;
+}
+
+.sliver:active :is([data-piece='title'], [data-piece='jacket']) {
+  cursor: grabbing;
+}
+
+.sliver-cut:disabled {
+  cursor: inherit;
+}
+
+.sliver-words {
+  animation: sliver-words 0.4s var(--ease) backwards;
+}
+
+.sliver-words > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sliver-words > b {
+  font-weight: 500;
+}
+
+.sliver-words > span {
+  color: rgb(255 255 255 / 0.76);
+}
+
+@keyframes sliver-words {
+  from {
+    opacity: 0;
+  }
+}
+
+.sliver-time {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.sliver-time[data-piece='to'] {
+  color: rgb(255 255 255 / 0.72);
+}
+
+button.sliver-cut,
+[data-piece='volume'] button {
+  display: grid;
+  place-items: center;
+}
+
+.sliver-pieces svg {
+  height: 48%;
+  width: auto;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+
+.sliver-pieces [data-piece='play'] {
+  color: #140c10;
+}
+
+.sliver-pieces [data-piece='play'] svg {
+  height: 50%;
+}
+
+.sliver-pieces [aria-pressed='true'] {
+  color: var(--lit, #fff);
+}
+
+[data-piece='volume'] {
+  display: flex;
+  cursor: default;
+}
+
+[data-piece='volume'] button {
+  flex: none;
+  width: 33%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sliver-pieces input {
+  appearance: none;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+[data-piece='volume'] input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.sliver-pieces input::-webkit-slider-thumb {
+  appearance: none;
+  width: 2px;
+  height: 40px;
+  opacity: 0;
+}
+
+/* Without the drawn glass, plain dark pieces. */
+.sliver-pieces[data-plain] :is(.sliver-cut) {
+  background-color: rgb(16 18 25 / 0.9);
+}
+
+.sliver-pieces[data-plain] [data-piece='play'] {
+  background-color: #f1ead9;
+}
+
+.sliver-pieces[data-plain] input {
+  accent-color: #fff;
+}
+
+.sliver-pieces[data-plain] input::-webkit-slider-thumb {
+  opacity: 1;
+  background: #fff;
+}

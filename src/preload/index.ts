@@ -20,6 +20,7 @@ const api: MirageApi = {
   command: (command) => ipcRenderer.send('command', command),
   progress: (seconds) => ipcRenderer.send('progress', seconds),
   parts: (parts) => ipcRenderer.send('parts', parts),
+  onMouse: (listener) => listen('mouse', listener),
   sendSound: (sound) => ipcRenderer.send('sound', sound),
   onSound: (listener) => listen('sound', listener),
   sendTime: (time) => ipcRenderer.send('time', time),

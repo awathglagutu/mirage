@@ -253,6 +253,17 @@
   pointer-events: auto;
 }
 
+/* The gaps belong to the buttons beside them. A press in there would do nothing. */
+.actions .icon {
+  position: relative;
+}
+
+.actions .icon::after {
+  position: absolute;
+  inset: -3px;
+  content: '';
+}
+
 .icon.solid {
   background: rgb(12 18 26 / 0.62);
 }
@@ -489,7 +500,8 @@
 
 .choice {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 0;
   margin: 0;
   padding: 0;

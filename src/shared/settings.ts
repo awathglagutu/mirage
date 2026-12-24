@@ -10,6 +10,7 @@ export const defaultSettings: Settings = {
   songsFrom: 'auto',
   fadeWhenIdle: true,
   startWithWindows: false,
+  bigView: 'sliver',
   horizonScale: 1
 }
 
@@ -38,6 +39,7 @@ export function mergeSettings(old: Settings, patch: Partial<Settings>): Settings
     songsFrom: oneOf(s.songsFrom, ['auto', 'left', 'right'], old.songsFrom),
     fadeWhenIdle: flag(s.fadeWhenIdle, old.fadeWhenIdle),
     startWithWindows: flag(s.startWithWindows, old.startWithWindows),
+    bigView: oneOf(s.bigView, ['sliver', 'horizon'], old.bigView),
     horizonScale: Number.isFinite(s.horizonScale) ? clampScale(s.horizonScale) : old.horizonScale
   }
 }

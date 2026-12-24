@@ -2,22 +2,21 @@ import { drawJacket, jacketFor } from '@shared/art'
 import { mainColours, toHex, toPalette, toRgb } from '@shared/colour'
 import { MIDDLE } from '@shared/looks'
 import type { Crop, DrawnJacket, Palette, Track } from '@shared/types'
-import { pictureUrl } from '../common/cover'
+import { pictureUrl } from './cover'
 
-const SIZE = 512
 /** Drawn jackets are made of fine lines. This is the size they look best at. */
 const DRAWN = 150
 
-/** A jacket as a picture, for its reflection, with the colours of the world around it. */
+/** A jacket as a picture, with the colours of the world around it. */
 export interface Sleeve {
   track: Track
   canvas: HTMLCanvasElement
   palette: Palette
 }
 
-function newCanvas(): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } {
+function newCanvas(size: number): { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = SIZE
+  canvas.width = canvas.height = size
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('No canvas')
   context.imageSmoothingQuality = 'high'
@@ -25,27 +24,27 @@ function newCanvas(): { canvas: HTMLCanvasElement; context: CanvasRenderingConte
 }
 
 /** The same piece of the picture as on the round button of the player. */
-async function photographed(url: string, crop: Crop): Promise<HTMLCanvasElement> {
+async function photographed(url: string, crop: Crop, size: number): Promise<HTMLCanvasElement> {
   const image = await createImageBitmap(await (await fetch(url)).blob())
-  const { canvas, context } = newCanvas()
+  const { canvas, context } = newCanvas(size)
   const ratio = image.width / image.height
-  const width = Math.max(1, ratio) * crop.zoom * SIZE
+  const width = Math.max(1, ratio) * crop.zoom * size
   const height = width / ratio
-  context.drawImage(image, (SIZE - width) * crop.x, (SIZE - height) * crop.y, width, height)
+  context.drawImage(image, (size - width) * crop.x, (size - height) * crop.y, width, height)
   return canvas
 }
 
 /** Drawn jackets are CSS. A tiny SVG page turns that into a picture. */
-async function drawn(jacket: DrawnJacket): Promise<HTMLCanvasElement> {
+async function drawn(jacket: DrawnJacket, size: number): Promise<HTMLCanvasElement> {
   const style = `width:${DRAWN}px;height:${DRAWN}px;background:${drawJacket(jacket)}`
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${DRAWN} ${DRAWN}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${DRAWN} ${DRAWN}">` +
     `<foreignObject width="${DRAWN}" height="${DRAWN}"><div xmlns="http://www.w3.org/1999/xhtml" style="${style}"></div></foreignObject></svg>`
   const image = new Image()
   image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`
   await image.decode()
-  const { canvas, context } = newCanvas()
-  context.drawImage(image, 0, 0, SIZE, SIZE)
+  const { canvas, context } = newCanvas(size)
+  context.drawImage(image, 0, 0, size, size)
   return canvas
 }
 
@@ -62,16 +61,20 @@ function landscape(colours: Palette): Palette {
   ]
 }
 
-export async function sleeveOf(track: Track): Promise<Sleeve> {
+/** `size` is the number of pixels on each side. */
+export async function sleeveOf(track: Track, size = 512): Promise<Sleeve> {
   const { jacket } = track
   const drawing =
     jacket?.kind === 'drawn' ? jacket : jacket || track.cover ? null : jacketFor(track.id)
-  if (drawing) return { track, canvas: await drawn(drawing), palette: landscape(drawing.colours) }
+  if (drawing) {
+    return { track, canvas: await drawn(drawing, size), palette: landscape(drawing.colours) }
+  }
 
   const picture = jacket?.kind === 'picture' ? jacket : null
   const canvas = await photographed(
     pictureUrl(picture?.picture ?? 'own', track.id),
-    picture?.disc ?? MIDDLE
+    picture?.disc ?? MIDDLE,
+    size
   )
   const small = document.createElement('canvas')
   small.width = small.height = 48

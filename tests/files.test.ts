@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaultSettings, mergeSettings } from '@shared/settings'
+import type { Settings } from '@shared/types'
 import { parseRange } from '../src/main/range'
 import { guessFromName, isAudio } from '../src/main/tags'
 
@@ -39,5 +40,14 @@ describe('settings', () => {
       folders: ['a', 'a', 'b']
     })
     expect(s).toMatchObject({ volume: 100, darkness: 62, groupBy: 'folder', folders: ['a', 'b'] })
+  })
+
+  it('starts with Sliver, also for someone who only knew Horizon, and keeps a choice', () => {
+    const old: Partial<Settings> = { ...defaultSettings }
+    delete old.bigView
+    expect(mergeSettings(defaultSettings, old).bigView).toBe('sliver')
+    const chosen = mergeSettings(defaultSettings, { bigView: 'horizon' })
+    expect(chosen.bigView).toBe('horizon')
+    expect(mergeSettings(chosen, { bigView: 'cube' as never }).bigView).toBe('horizon')
   })
 })

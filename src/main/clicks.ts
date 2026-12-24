@@ -1,5 +1,5 @@
 import { screen, type BrowserWindow } from 'electron'
-import type { Rect } from '@shared/geometry'
+import type { Part, Rect } from '@shared/geometry'
 import { distanceTo, takesMouse } from '@shared/hit'
 
 /** While the mouse moves or is close, look often enough to be ready before anyone can click. */
@@ -11,9 +11,16 @@ const REPEAT_MS = 400
 /** A page that takes longer than this to answer isn't going to. */
 const PATIENCE_MS = 500
 
+/** Where the mouse is, measured from the corner of the window. */
+type Spot = { x: number; y: number }
+
 interface Entry {
   /** The parts that can be seen right now, measured from the corner of the window. */
-  parts: () => readonly Rect[]
+  parts: () => readonly Part[]
+  /** Hears where the mouse is while it is over the window, seen or empty, and null after that. */
+  follow: ((at: Spot | null) => void) | undefined
+  /** What `follow` heard last. */
+  followed: Spot | null
   /** A button is down in this window, so it keeps the mouse wherever that goes. */
   held: boolean
   solid: boolean
@@ -40,9 +47,15 @@ export class Clicks {
   private timer: NodeJS.Timeout | null = null
   private last = { x: 0, y: 0 }
 
-  watch(window: BrowserWindow, parts: () => readonly Rect[]): void {
+  watch(
+    window: BrowserWindow,
+    parts: () => readonly Part[],
+    follow?: (at: Spot | null) => void
+  ): void {
     this.entries.set(window, {
       parts,
+      follow,
+      followed: null,
       held: false,
       solid: false,
       saidAt: 0,
@@ -80,14 +93,27 @@ export class Clicks {
     for (const [window, entry] of this.entries) {
       if (window.isDestroyed() || !window.isVisible()) {
         entry.held = false
+        entry.followed = null
         continue
       }
       const bounds = window.getBounds()
+      this.tell(entry, mouse, bounds)
       busy ||= distanceTo(mouse, bounds) < NEAR
       const solid = entry.held || takesMouse(mouse, bounds, entry.parts())
       if (solid || !entry.solid || this.mayLetGo(window, entry)) this.set(window, entry, solid)
     }
     this.timer = setTimeout(this.look, busy ? OFTEN_MS : SELDOM_MS)
+  }
+
+  /** A page only feels the mouse where its window is solid. This tells it about the rest. */
+  private tell(entry: Entry, mouse: Spot, bounds: Rect): void {
+    if (!entry.follow) return
+    const { followed } = entry
+    const at =
+      distanceTo(mouse, bounds) === 0 ? { x: mouse.x - bounds.x, y: mouse.y - bounds.y } : null
+    if (at?.x === followed?.x && at?.y === followed?.y) return
+    entry.followed = at
+    entry.follow(at)
   }
 
   /**

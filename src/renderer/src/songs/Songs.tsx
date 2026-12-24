@@ -59,7 +59,7 @@ export function Songs(): ReactElement {
   const search = useRef<HTMLInputElement>(null)
   const wheel = useRef(0)
 
-  const strip = useStrip(ui.songsOpen, settings.liveGlass, ui.displayId, settings.darkness)
+  const strip = useStrip(ui.songsOpen, settings.liveGlass, ui.displayId, side, settings.darkness)
   const groups = useMemo(
     () => buildGroups(tracks, user, settings.groupBy),
     [tracks, user, settings.groupBy]
@@ -455,7 +455,7 @@ export function Songs(): ReactElement {
             side={side}
             open={shown}
             track={panel.menu}
-            onHorizon={() => {
+            onBigView={() => {
               const row = rows.find((r) => r.key === panel.row)
               setPanel(null)
               if (row?.kind !== 'song') return

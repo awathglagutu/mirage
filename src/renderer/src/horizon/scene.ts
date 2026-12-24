@@ -1,7 +1,9 @@
 import { toRgb } from '@shared/colour'
 import { BANDS, type Listener } from '@shared/sound'
 import type { Palette } from '@shared/types'
-import type { Sleeve } from './jacket'
+import { compile } from '../common/gl'
+import type { Sleeve } from '../common/jacket'
+import { approach } from '../common/motion'
 import { FRAGMENT, LENSES, VERTEX } from './shader'
 
 /** Sharper than this costs a lot and can't be seen on something this soft. */
@@ -9,19 +11,6 @@ const SHARPEST = 1.5
 /** A computer that can't keep up draws fewer pixels. The jacket and the text stay sharp. */
 const SOFTEST = 0.5
 const SLOW_FRAME = 1 / 40
-
-const approach = (now: number, goal: number, dt: number, seconds: number): number =>
-  now + (goal - now) * (1 - Math.exp(-dt / seconds))
-
-function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
-  const shader = gl.createShader(type)!
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    throw new Error(gl.getShaderInfoLog(shader) ?? 'The shader does not compile')
-  }
-  return shader
-}
 
 /** Where something is on the glass. Middle and half the size, in heights of the glass, from the bottom left. */
 export interface Spot {

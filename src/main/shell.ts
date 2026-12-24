@@ -1,4 +1,10 @@
-import { desktopCapturer, screen, type BrowserWindow, type Display } from 'electron'
+import {
+  desktopCapturer,
+  screen,
+  type BrowserWindow,
+  type DesktopCapturerSource,
+  type Display
+} from 'electron'
 import {
   CORE,
   corePosition,
@@ -44,6 +50,8 @@ export class Shell {
   private dragging: NodeJS.Timeout | null = null
   private hiding: NodeJS.Timeout | null = null
   private blurredAt = 0
+  /** Asking Windows for its screens stops everything for a moment, so this keeps the answer. */
+  private sources: Promise<DesktopCapturerSource[]> | null = null
   /** The parts of the player that can be seen. It says so itself whenever they change. */
   private playerParts: readonly Rect[] = [
     { x: PLAYER_WINDOW.coreX, y: PLAYER_WINDOW.coreY, width: CORE.width, height: CORE.height }
@@ -88,7 +96,10 @@ export class Shell {
     })
     // Windows lifts the songs to the front whenever they get the focus back.
     this.songs.on('focus', () => options.stack())
-    const relayout = (): void => this.relayout()
+    const relayout = (): void => {
+      this.sources = null
+      this.relayout()
+    }
     screen.on('display-metrics-changed', relayout)
     screen.on('display-removed', relayout)
     screen.on('display-added', relayout)
@@ -104,27 +115,25 @@ export class Shell {
     this.update({ shortcut })
   }
 
-  toggleSongs(): void {
+  toggleSongs(byPlayer = false): void {
     // A click that closed the songs by taking their focus must not open them again.
-    if (!this.ui.songsOpen && Date.now() - this.blurredAt < 250) return
+    // The player never takes it, so a press there always counts.
+    if (!byPlayer && !this.ui.songsOpen && Date.now() - this.blurredAt < 250) return
     this.openSongs(!this.ui.songsOpen)
   }
 
   openSongs(open: boolean): void {
-    if (this.hiding) clearTimeout(this.hiding)
-    this.hiding = null
     const songsSide = this.songsSide()
     if (open) {
+      if (this.hiding) clearTimeout(this.hiding)
+      this.hiding = null
       this.placeSongs(songsSide)
       this.songs.show()
       this.songs.focus()
       this.protect()
       this.update({ songsOpen: true, songsSide, tucked: false })
       this.options.stack()
-    } else if (this.ui.songsOpen) {
-      this.update({ songsOpen: false })
-      this.hiding = setTimeout(() => this.songs.hide(), SONGS_OUT_MS)
-    }
+    } else this.slideSongsOut()
     this.slideTo(this.home())
   }
 
@@ -144,10 +153,7 @@ export class Shell {
   startDrag(): void {
     if (this.dragging) return
     this.stopAnimation()
-    if (this.ui.songsOpen) {
-      this.update({ songsOpen: false })
-      this.hiding = setTimeout(() => this.songs.hide(), SONGS_OUT_MS)
-    }
+    this.slideSongsOut()
     const from = screen.getCursorScreenPoint()
     const grab = { x: from.x - this.core.x, y: from.y - this.core.y }
     this.dragging = setInterval(() => {
@@ -170,16 +176,29 @@ export class Shell {
   /** Lets a window blur the picture of the screen behind it. */
   async screenSource(displayId: number): Promise<ScreenSource | null> {
     if (!this.settings.liveGlass) return null
-    const sources = await desktopCapturer.getSources({
+    const asked = (this.sources ??= desktopCapturer.getSources({
       types: ['screen'],
       thumbnailSize: { width: 0, height: 0 }
-    })
+    }))
+    const sources = await asked.catch(() => [])
+    // Without an answer, ask again next time.
+    if (!sources.length && this.sources === asked) this.sources = null
     const displays = screen.getAllDisplays()
     const index = displays.findIndex((d) => d.id === displayId)
     const display = displays[index]
     const source =
       sources.find((s) => s.display_id === String(displayId)) ?? sources[Math.max(0, index)]
     return source && display ? { id: source.id, bounds: display.bounds } : null
+  }
+
+  /**
+   * The window goes once the cards are out, however often this is asked meanwhile.
+   * Unseen but still there, it would keep the keyboard to itself.
+   */
+  private slideSongsOut(): void {
+    if (!this.ui.songsOpen) return
+    this.update({ songsOpen: false })
+    this.hiding = setTimeout(() => this.songs.hide(), SONGS_OUT_MS)
   }
 
   private home(): { x: number; y: number } {

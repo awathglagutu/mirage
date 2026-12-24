@@ -1,7 +1,5 @@
+import { approach } from '../common/motion'
 import type { Lens, Spot } from './scene'
-
-const approach = (now: number, goal: number, dt: number, seconds: number): number =>
-  now + (goal - now) * (1 - Math.exp(-dt / seconds))
 
 /**
  * Finds everything marked with `data-lens` and tells the scene where to put glass.

@@ -10,6 +10,8 @@
 
 const WIDTH = 480
 const BLUR = 6
+/** Long enough for a first picture. */
+const REHEARSAL_MS = 900
 
 interface Area {
   x: number
@@ -73,6 +75,13 @@ export class Backdrop {
     } catch (error) {
       console.warn('Live glass is not available, using a plain tint', error)
     }
+  }
+
+  /** Captures for a moment, only so that the next start is quick. */
+  rehearse(displayId: number): void {
+    void this.start(displayId)
+    const run = this.run
+    window.setTimeout(() => run === this.run && this.stop(), REHEARSAL_MS)
   }
 
   stop(): void {

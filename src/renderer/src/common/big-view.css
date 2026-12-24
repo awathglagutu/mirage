@@ -1,0 +1,28 @@
+/* The copy of the card that both looks of the big view grow out of. */
+.face {
+  inset: 0;
+  top: 0;
+  width: 440px;
+  height: 64px;
+  margin: auto;
+  pointer-events: none;
+  transition: opacity 0.22s;
+}
+
+.face.card:hover {
+  opacity: 1;
+}
+
+.face-text {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 250px;
+}
+
+.face-text .detail {
+  display: block;
+}

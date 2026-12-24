@@ -11,8 +11,8 @@ import { clock } from '@shared/format'
 import type { Track } from '@shared/types'
 import { useApp } from '../common/app-state'
 import { Heart, Icon } from '../common/icons'
+import type { SongClock } from '../common/song-clock'
 import { useVolume } from '../common/use-volume'
-import type { SongClock } from './song-clock'
 
 const { mirage } = window
 
