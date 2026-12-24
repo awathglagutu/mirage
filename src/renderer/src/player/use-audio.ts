@@ -31,6 +31,7 @@ export function useAudio(
   const [length, setLength] = useState(0)
   const failures = useRef(0)
   const loaded = useRef<string | null>(null)
+  const [opened] = useState(playback.startId)
   const latest = useRef({ playback, track, onProblem })
   useEffect(() => {
     latest.current = { playback, track, onProblem }
@@ -49,11 +50,11 @@ export function useAudio(
       audio.src = `mirage://track/${id}`
       loaded.current = id
     }
-    // After a restart of the app, carry on where the song was left.
-    const from = first && !latest.current.playback.playing ? resume : 0
+    // After a restart, or a crash of this page, carry on where the song was left.
+    const from = first && playback.startId === opened ? resume : 0
     audio.currentTime = from
     setTime(from)
-  }, [audio, id, playback.startId, resume])
+  }, [audio, id, playback.startId, opened, resume])
 
   useEffect(() => {
     if (!id) return

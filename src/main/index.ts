@@ -35,6 +35,7 @@ import { JsonFile } from './json-file'
 import { Library } from './library'
 import { registerScheme, serveMedia } from './media'
 import { Pictures } from './pictures'
+import { recover } from './recover'
 import { Shell } from './shell'
 import { createTray } from './tray'
 
@@ -135,6 +136,22 @@ function start(): void {
     },
     // The card has left the list, so the list goes back to the edge.
     landed: () => shell.openSongs(false)
+  })
+
+  recover(shell.player, (again) => {
+    // The button that was down in there will never come up.
+    clicks.hold(shell.player, false)
+    shell.endDrag()
+    if (again) return
+    // Without this window there is no music and nothing to press.
+    dialog.showErrorBox('Mirage has to close', 'The player keeps crashing. Please start it again.')
+    app.quit()
+  })
+  recover(shell.songs, (again) => {
+    clicks.hold(shell.songs, false)
+    shell.setStudio(false)
+    // It would cover the edge of the screen without showing anything.
+    if (!again) shell.openSongs(false)
   })
 
   const state = (): AppState => ({
