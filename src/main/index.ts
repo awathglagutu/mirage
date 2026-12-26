@@ -54,6 +54,9 @@ interface Saved {
 
 // Windows shows this app's name next to its media controls.
 app.setAppUserModelId('com.mirage.player')
+// Chromium puts a window to sleep while something covers it or the screen is off. The player
+// doesn't fully wake up from that: it still shows and moves, but every press on it is lost.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 registerScheme()
 
 // Only one Mirage at a time: starting it again just opens the songs.
