@@ -45,7 +45,8 @@ The first start reads your Windows Music folder. You can add other folders in th
 | Pull a card to the middle     | Opens the big view                                       |
 | The three dots on a song      | The studio, playlists, the big view, and the file itself |
 
-Media keys work, and so does the Mirage icon next to the clock. That is also where you quit.
+Media keys work, and so does the Mirage icon next to the clock. That is also where you quit. If Mirage
+ever gets stuck, `Ctrl` + `Alt` + `Shift` + `M` restarts it.
 
 Everything else is in the [guide](docs/guide.md).
 

@@ -267,6 +267,11 @@ export function SettingsPanel(props: { side: Side; open: boolean; onClose(): voi
           Press <kbd>{ui.shortcut}</kbd> anywhere to open the songs.
         </p>
       )}
+      {ui.restartShortcut && (
+        <p>
+          If Mirage gets stuck, <kbd>{ui.restartShortcut}</kbd> restarts it.
+        </p>
+      )}
       <button type="button" className="wide" onClick={() => mirage.command({ type: 'quit' })}>
         Quit Mirage
       </button>

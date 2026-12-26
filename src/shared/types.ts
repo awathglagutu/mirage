@@ -163,6 +163,8 @@ export interface Ui {
   studio: boolean
   displayId: number
   shortcut: string | null
+  /** Restarts Mirage when it is stuck. */
+  restartShortcut: string | null
 }
 
 /**

@@ -36,7 +36,9 @@ import { Library } from './library'
 import { registerScheme, serveMedia } from './media'
 import { Pictures } from './pictures'
 import { recover } from './recover'
+import { isHelper, listenForRestart, runHelper } from './restart'
 import { Shell } from './shell'
+import { checkStartUp, startWithWindows } from './start-up'
 import { createTray } from './tray'
 
 const SONGS_SHORTCUT = 'Control+Alt+M'
@@ -53,10 +55,14 @@ interface Saved {
 
 // Windows shows this app's name next to its media controls.
 app.setAppUserModelId('com.mirage.player')
+// Chromium puts a window to sleep while something covers it or the screen is off. The player
+// doesn't fully wake up from that: it still shows and moves, but every press on it is lost.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 registerScheme()
 
 // Only one Mirage at a time: starting it again just opens the songs.
-if (app.requestSingleInstanceLock()) void app.whenReady().then(start)
+if (isHelper) runHelper()
+else if (app.requestSingleInstanceLock()) void app.whenReady().then(start)
 else app.quit()
 
 function start(): void {
@@ -69,6 +75,7 @@ function start(): void {
     defaultSettings,
     saved.settings ?? { folders: [app.getPath('music')] }
   )
+  settings = { ...settings, startWithWindows: checkStartUp(settings.startWithWindows) }
   let user: UserData = { ...emptyUser, ...saved.user }
   let playback: Playback = { ...emptyPlayback, ...saved.playback, playing: false }
   let seconds = saved.seconds ?? 0
@@ -204,9 +211,7 @@ function start(): void {
     settings = mergeSettings(settings, patch)
     shell.applySettings(settings)
     horizon.applySettings(settings)
-    if (app.isPackaged && patch.startWithWindows !== undefined) {
-      app.setLoginItemSettings({ openAtLogin: settings.startWithWindows })
-    }
+    if (patch.startWithWindows !== undefined) startWithWindows(settings.startWithWindows)
     send({ settings })
     save()
   }
@@ -352,16 +357,27 @@ function start(): void {
   prepareLater()
   tray.refresh(state())
 
-  if (globalShortcut.register(SONGS_SHORTCUT, () => shell.toggleSongs())) {
-    shell.setShortcut('Ctrl + Alt + M')
+  const saveNow = (): void => {
+    file.flush()
+    library.flush()
   }
+  // Quitting asks every window first. This doesn't wait for anything that may be stuck.
+  const closeNow = (): void => {
+    saveNow()
+    app.exit()
+  }
+  if (globalShortcut.register(SONGS_SHORTCUT, () => shell.toggleSongs())) {
+    shell.setShortcuts({ shortcut: 'Ctrl + Alt + M' })
+  }
+  listenForRestart(closeNow, (works) =>
+    shell.setShortcuts({ restartShortcut: works ? 'Ctrl + Alt + Shift + M' : null })
+  )
   app.on('second-instance', () => shell.openSongs(true))
   app.on('window-all-closed', () => app.quit())
   app.on('will-quit', () => {
     clicks.stop()
     globalShortcut.unregisterAll()
-    file.flush()
-    library.flush()
+    saveNow()
   })
 
   void scan(firstRun).then(() => {

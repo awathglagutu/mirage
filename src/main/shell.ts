@@ -73,7 +73,8 @@ export class Shell {
       tucked: false,
       studio: false,
       displayId: display.id,
-      shortcut: null
+      shortcut: null,
+      restartShortcut: null
     }
 
     this.core = corePosition(display.workArea, this.dock, false)
@@ -111,8 +112,8 @@ export class Shell {
     if (this.ui.songsSide !== this.songsSide()) this.relayout()
   }
 
-  setShortcut(shortcut: string | null): void {
-    this.update({ shortcut })
+  setShortcuts(shortcuts: Partial<Pick<Ui, 'shortcut' | 'restartShortcut'>>): void {
+    this.update(shortcuts)
   }
 
   toggleSongs(byPlayer = false): void {

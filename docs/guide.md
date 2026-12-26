@@ -6,6 +6,7 @@
 | --------------------------------- | --------------------------------------------------------------------- |
 | Click the cover                   | The songs come in, or go away                                         |
 | `Ctrl` + `Alt` + `M`              | The same, from any app                                                |
+| `Ctrl` + `Alt` + `Shift` + `M`    | Restarts Mirage when it is stuck, from any app                        |
 | Pull a card to the middle         | Opens the big view, with the visualizer                               |
 | Rest your mouse on the player     | It opens: seek, volume, shuffle, repeat, love                         |
 | Scroll on the player              | Volume                                                                |
@@ -78,6 +79,15 @@ Every change shows on the real card right away, and nothing is kept until you pr
 All of this stays inside Mirage. Your music files are never changed, so other players won't show it.
 Mirage recognises a song by its sound, so you can move or rename the file and keep everything.
 
+## If Mirage gets stuck
+
+Press `Ctrl` + `Alt` + `Shift` + `M`. Mirage saves your settings and your place in the song, closes and
+starts again, paused. When it hangs so badly that it can't close anymore, it is closed by force after a
+second.
+
+This works because a tiny helper listens for the shortcut, separate from the rest. In Task Manager you
+see it as another **Electron**. It uses about 30 MB of memory, and closes together with Mirage.
+
 ## Good to know
 
 - **Live glass** blurs what is really behind the player. To do that, Mirage watches a small, blurry
@@ -86,7 +96,8 @@ Mirage recognises a song by its sound, so you can move or rename the file and ke
 - Mirage only reads your music. It never changes, moves or deletes a file.
 - Your settings, playlists and studio work are in `%APPDATA%\Mirage`. The pictures you add are copied
   into the `jackets` folder there.
-- **Start with Windows** only works in a version that was installed with the installer, not with the
-  desktop icon or `npm run dev`.
-- If you move the project folder, run `npm run shortcut` again to fix the desktop icon.
+- **Start with Windows** starts Mirage the same way as the desktop icon. In Windows' own list of
+  startup apps it is called Electron. Turn it off before you delete the project folder.
+- If you move the project folder, run `npm run shortcut` again to fix the desktop icon, and open
+  Mirage once. That also fixes **Start with Windows**.
 - Games in exclusive fullscreen mode can still cover the player. Borderless mode works.
