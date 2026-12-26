@@ -34,7 +34,7 @@ describe('starting with Windows', () => {
   it('starts the app itself when it was installed', async () => {
     const { startWithWindows } = await load(true)
     startWithWindows(false)
-    expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: false })
+    expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: false, args: [] })
   })
 
   it('leaves Windows alone while the setting is off', async () => {

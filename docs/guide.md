@@ -6,6 +6,7 @@
 | --------------------------------- | --------------------------------------------------------------------- |
 | Click the cover                   | The songs come in, or go away                                         |
 | `Ctrl` + `Alt` + `M`              | The same, from any app                                                |
+| `Ctrl` + `Alt` + `Shift` + `M`    | Restarts Mirage when it is stuck, from any app                        |
 | Pull a card to the middle         | Opens the big view, with the visualizer                               |
 | Rest your mouse on the player     | It opens: seek, volume, shuffle, repeat, love                         |
 | Scroll on the player              | Volume                                                                |
@@ -77,6 +78,15 @@ Every change shows on the real card right away, and nothing is kept until you pr
 
 All of this stays inside Mirage. Your music files are never changed, so other players won't show it.
 Mirage recognises a song by its sound, so you can move or rename the file and keep everything.
+
+## If Mirage gets stuck
+
+Press `Ctrl` + `Alt` + `Shift` + `M`. Mirage saves your settings and your place in the song, closes and
+starts again, paused. When it hangs so badly that it can't close anymore, it is closed by force after a
+second.
+
+This works because a tiny helper listens for the shortcut, separate from the rest. In Task Manager you
+see it as another **Electron**. It uses about 30 MB of memory, and closes together with Mirage.
 
 ## Good to know
 

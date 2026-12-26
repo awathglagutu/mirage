@@ -1,11 +1,8 @@
-import { join } from 'node:path'
 import { app } from 'electron'
+import { launcher } from './launcher'
 
-/**
- * What Windows starts when you sign in. Without an installer, that is the same as the
- * desktop icon. No quotes around the path: Electron adds them itself.
- */
-const item = app.isPackaged ? {} : { args: [join(import.meta.dirname, '../../scripts/launch.mjs')] }
+/** What Windows starts when you sign in. No quotes around the path: Electron adds them itself. */
+const item = { args: launcher }
 
 export function startWithWindows(on: boolean): void {
   app.setLoginItemSettings({ openAtLogin: on, ...item })

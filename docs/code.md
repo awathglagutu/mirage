@@ -53,4 +53,5 @@ and the songs can never disagree. It also means that a page that crashes can sim
 - Drawn jackets and their colours: `src/shared/art.ts`
 - Sizes and snapping: `src/shared/geometry.ts`
 - The glass: `src/renderer/src/common/backdrop.ts` and `base.css`
-- The shortcut: `SONGS_SHORTCUT` in `src/main/index.ts`
+- The shortcut for the songs: `SONGS_SHORTCUT` in `src/main/index.ts`
+- Restarting a stuck Mirage, and the helper that listens for that: `src/main/restart.ts`
