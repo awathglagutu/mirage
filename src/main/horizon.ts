@@ -12,6 +12,7 @@ import {
   stretch,
   type Point
 } from '@shared/horizon'
+import { glassIsLive } from '@shared/settings'
 import type { BigView, HorizonView, Pull, Settings, Side } from '@shared/types'
 import type { Clicks } from './clicks'
 import { createWindow } from './window'
@@ -362,7 +363,7 @@ export class Horizon {
   }
 
   private protect(): void {
-    this.window?.setContentProtection(this.settings.liveGlass)
+    this.window?.setContentProtection(glassIsLive(this.settings))
   }
 
   /** The part of the screen it may use: all of it, or what the songs leave. */

@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { clock } from '@shared/format'
 import { CORE, EXTRA, GAP, PLAYER_WINDOW, WIDE } from '@shared/geometry'
+import { glassIsLive } from '@shared/settings'
 import type { Side, Track } from '@shared/types'
 import { useApp, useTrackMap, useTracks } from '../common/app-state'
 import { Backdrop, shade } from '../common/backdrop'
@@ -84,7 +85,7 @@ export function Player({ resume }: { resume: number }): ReactElement {
     settings.fadeWhenIdle && !full && !wide && !dragging && !ui.songsOpen && !away
   )
 
-  const { behind, pill } = useGlass(settings.liveGlass && !away, settings.darkness, dragging)
+  const { behind, pill } = useGlass(glassIsLive(settings) && !away, settings.darkness, dragging)
   useParts(away, ui.tucked, ui.side, ui.growUp, wide, full)
   const hoverEvents = useHover(setHover)
   // Dragging starts anywhere on the player. The main process moves the window.

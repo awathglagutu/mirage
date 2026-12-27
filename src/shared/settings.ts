@@ -7,12 +7,21 @@ export const defaultSettings: Settings = {
   volume: 70,
   darkness: 62,
   liveGlass: true,
+  inScreenshots: false,
   songsFrom: 'auto',
   fadeWhenIdle: true,
   startWithWindows: false,
   bigView: 'sliver',
   horizonScale: 1
 }
+
+/**
+ * The live glass is made from a picture of the screen. Mirage has to stay out of that, or
+ * it would blur itself. Windows then keeps it out of every other picture too, so it is
+ * either live glass or being seen in screenshots.
+ */
+export const glassIsLive = (settings: Settings): boolean =>
+  settings.liveGlass && !settings.inScreenshots
 
 const number = (value: unknown, min: number, max: number, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value)
@@ -36,6 +45,7 @@ export function mergeSettings(old: Settings, patch: Partial<Settings>): Settings
     volume: number(s.volume, 0, 100, old.volume),
     darkness: number(s.darkness, 30, 90, old.darkness),
     liveGlass: flag(s.liveGlass, old.liveGlass),
+    inScreenshots: flag(s.inScreenshots, old.inScreenshots),
     songsFrom: oneOf(s.songsFrom, ['auto', 'left', 'right'], old.songsFrom),
     fadeWhenIdle: flag(s.fadeWhenIdle, old.fadeWhenIdle),
     startWithWindows: flag(s.startWithWindows, old.startWithWindows),

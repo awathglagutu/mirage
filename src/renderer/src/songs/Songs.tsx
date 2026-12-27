@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type WheelEvent
 } from 'react'
+import { glassIsLive } from '@shared/settings'
 import { CARD_H, PITCH, place } from '@shared/carousel'
 import { songs as countSongs } from '@shared/format'
 import { buildGroups, searchTracks, type Group } from '@shared/groups'
@@ -59,7 +60,7 @@ export function Songs(): ReactElement {
   const search = useRef<HTMLInputElement>(null)
   const wheel = useRef(0)
 
-  const strip = useStrip(ui.songsOpen, settings.liveGlass, ui.displayId, side, settings.darkness)
+  const strip = useStrip(ui.songsOpen, glassIsLive(settings), ui.displayId, side, settings.darkness)
   const groups = useMemo(
     () => buildGroups(tracks, user, settings.groupBy),
     [tracks, user, settings.groupBy]

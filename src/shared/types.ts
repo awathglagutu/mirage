@@ -134,6 +134,8 @@ export interface Settings {
   darkness: number
   /** Blur what is really behind the player, instead of a flat tint. */
   liveGlass: boolean
+  /** Let screenshots, recordings and screen sharing see Mirage. The live glass rests meanwhile. */
+  inScreenshots: boolean
   /** Which edge the songs come from. */
   songsFrom: 'auto' | Side
   fadeWhenIdle: boolean

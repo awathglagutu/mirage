@@ -92,7 +92,10 @@ see it as another **Electron**. It uses about 30 MB of memory, and closes togeth
 
 - **Live glass** blurs what is really behind the player. To do that, Mirage watches a small, blurry
   copy of your screen. It is never saved or sent anywhere. While this is on, Mirage doesn't show up
-  in screenshots or screen sharing. You can turn it off in the settings.
+  in screenshots or screen sharing.
+- **Show in screenshots** lets the Snipping Tool, recordings and screen sharing see Mirage. The live
+  glass rests while this is on, because it would only blur a picture of itself. It comes back when you
+  turn this off.
 - Mirage only reads your music. It never changes, moves or deletes a file.
 - Your settings, playlists and studio work are in `%APPDATA%\Mirage`. The pictures you add are copied
   into the `jackets` folder there.

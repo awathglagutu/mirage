@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { HORIZON_WINDOW } from '@shared/horizon'
 import { Listener } from '@shared/sound'
+import { glassIsLive } from '@shared/settings'
 import type { Track } from '@shared/types'
 import { useApp } from '../common/app-state'
 import { Backdrop, shade } from '../common/backdrop'
@@ -79,11 +80,12 @@ export function usePicture(options: Options): Parts & { plain: boolean } {
   )
   useEffect(() => window.mirage.onTime(() => wake.current()), [])
 
+  const live = glassIsLive(settings)
   useEffect(() => {
-    if (alive && settings.liveGlass) void backdrop.start(horizon.displayId)
+    if (alive && live) void backdrop.start(horizon.displayId)
     else backdrop.stop()
     return () => backdrop.stop()
-  }, [backdrop, alive, settings.liveGlass, horizon.displayId])
+  }, [backdrop, alive, live, horizon.displayId])
 
   // The landscape is only made when it is first needed.
   const { width, height } = pane
