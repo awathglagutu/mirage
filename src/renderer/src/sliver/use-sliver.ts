@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { HORIZON_WINDOW } from '@shared/horizon'
+import { glassIsLive } from '@shared/settings'
 import type { Around } from '@shared/sliver'
 import type { Track } from '@shared/types'
 import { useApp } from '../common/app-state'
@@ -65,11 +66,12 @@ export function useSliver(options: Options): { plain: boolean } {
     []
   )
 
+  const live = glassIsLive(settings)
   useEffect(() => {
-    if (alive && settings.liveGlass) void backdrop.start(horizon.displayId)
+    if (alive && live) void backdrop.start(horizon.displayId)
     else backdrop.stop()
     return () => backdrop.stop()
-  }, [backdrop, alive, settings.liveGlass, horizon.displayId])
+  }, [backdrop, alive, live, horizon.displayId])
 
   // Made while the card is still being pulled, so that it is ready when that lets go.
   useEffect(() => {

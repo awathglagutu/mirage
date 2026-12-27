@@ -248,9 +248,19 @@ export function SettingsPanel(props: { side: Side; open: boolean; onClose(): voi
 
       <Switch
         label="Live glass"
-        hint="Blurs what is really behind it. While this is on, Mirage doesn't show up in screenshots."
+        hint={
+          settings.liveGlass && settings.inScreenshots
+            ? 'Resting while Mirage shows up in screenshots.'
+            : 'Blurs what is really behind it.'
+        }
         on={settings.liveGlass}
         onChange={(liveGlass) => mirage.settings({ liveGlass })}
+      />
+      <Switch
+        label="Show in screenshots"
+        hint="Also in recordings and screen sharing. The glass is plain while this is on."
+        on={settings.inScreenshots}
+        onChange={(inScreenshots) => mirage.settings({ inScreenshots })}
       />
       <Switch
         label="Fade the player when idle"

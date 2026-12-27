@@ -15,6 +15,7 @@ import {
   songsBounds,
   type Rect
 } from '@shared/geometry'
+import { glassIsLive } from '@shared/settings'
 import type { Dock, ScreenSource, Settings, Side, Ui } from '@shared/types'
 import type { Clicks } from './clicks'
 import { createWindow } from './window'
@@ -176,7 +177,7 @@ export class Shell {
 
   /** Lets a window blur the picture of the screen behind it. */
   async screenSource(displayId: number): Promise<ScreenSource | null> {
-    if (!this.settings.liveGlass) return null
+    if (!glassIsLive(this.settings)) return null
     const asked = (this.sources ??= desktopCapturer.getSources({
       types: ['screen'],
       thumbnailSize: { width: 0, height: 0 }
@@ -255,7 +256,7 @@ export class Shell {
    */
   private protect(): void {
     for (const window of [this.player, this.songs]) {
-      window.setContentProtection(this.settings.liveGlass)
+      window.setContentProtection(glassIsLive(this.settings))
     }
   }
 
